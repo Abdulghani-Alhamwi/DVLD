@@ -1,6 +1,8 @@
 ﻿using System;
 using System.Data;
 using System.Data.SqlClient;
+using System.Diagnostics;
+using Utility_Library;
 
 namespace DVLDDataAccessLayer
 {
@@ -26,31 +28,32 @@ namespace DVLDDataAccessLayer
         {
             DataTable dtApplicationTypes = null;
 
-            SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString);
-
-            string query = "SELECT * FROM ApplicationTypes_View";
-
-            SqlCommand command = new SqlCommand(query,connection);
-
-            try
+            using (SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString))
             {
-                connection.Open();
-                SqlDataReader reader = command.ExecuteReader();
+                string query = "SELECT * FROM ApplicationTypes_View";
 
-                if(reader.HasRows)
+                using (SqlCommand command = new SqlCommand(query, connection))
                 {
-                    dtApplicationTypes = new DataTable();
-                    dtApplicationTypes.Load(reader);
+                    try
+                    {
+                        connection.Open();
+                        using (SqlDataReader reader = command.ExecuteReader())
+                        {
+                            if (reader.HasRows)
+                            {
+                                dtApplicationTypes = new DataTable();
+                                dtApplicationTypes.Load(reader);
+                            }
+                        }
+                    }
+
+                    catch (Exception ex)
+                    {
+                        EventLog.WriteEntry(clsLogManager.EventLogSourceName, ex.Message, EventLogEntryType.Error);
+                    }
                 }
-                reader.Close();
             }
 
-            catch { }
-
-            finally
-            {
-                connection.Close();
-            }
             return dtApplicationTypes;
         }
 
@@ -108,30 +111,32 @@ namespace DVLDDataAccessLayer
         public static bool UpdateApplicationType(byte ApplicationTypeID, string ApplicationTypeTitle, float ApplicationTypeFees, clsOldApplicationTypeData OldApplicationTypeData, bool HasOldDataChangedFully)
         {
             byte AffectedRows = 0;
-            SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString);
 
-            string query = _GetUpdateQuery(ApplicationTypeTitle, ApplicationTypeFees, OldApplicationTypeData, HasOldDataChangedFully);
-
-            SqlCommand command = new SqlCommand(query, connection);
-            command.Parameters.AddWithValue("@ID", ApplicationTypeID);
-
-            if (OldApplicationTypeData.ApplicationTypeTitle == null)
-                command.Parameters.AddWithValue("@Title", ApplicationTypeTitle);
-
-            if (OldApplicationTypeData.ApplicationTypeFees == -1)
-                command.Parameters.AddWithValue("@Fees", ApplicationTypeFees);
-
-            try
+            using (SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString))
             {
-                connection.Open();
-                AffectedRows = Convert.ToByte(command.ExecuteNonQuery());
-            }
+                string query = _GetUpdateQuery(ApplicationTypeTitle, ApplicationTypeFees, OldApplicationTypeData, HasOldDataChangedFully);
 
-            catch { }
+                using (SqlCommand command = new SqlCommand(query, connection))
+                {
+                    command.Parameters.AddWithValue("@ID", ApplicationTypeID);
 
-            finally
-            {
-                connection.Close();
+                    if (OldApplicationTypeData.ApplicationTypeTitle == null)
+                        command.Parameters.AddWithValue("@Title", ApplicationTypeTitle);
+
+                    if (OldApplicationTypeData.ApplicationTypeFees == -1)
+                        command.Parameters.AddWithValue("@Fees", ApplicationTypeFees);
+
+                    try
+                    {
+                        connection.Open();
+                        AffectedRows = Convert.ToByte(command.ExecuteNonQuery());
+                    }
+
+                    catch (Exception ex)
+                    {
+                        EventLog.WriteEntry(clsLogManager.EventLogSourceName, ex.Message, EventLogEntryType.Error);
+                    }
+                }
             }
 
             return (AffectedRows > 0);
@@ -140,58 +145,63 @@ namespace DVLDDataAccessLayer
         public static float GetApplicationTypeFees(byte ApplicationTypeID)
         {
             float ApplicationTypeFees = -1;
-            SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString);
 
-            string query = $@"SELECT ApplicationFees FROM ApplicationTypes
+            using (SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString))
+            {
+                string query = $@"SELECT ApplicationFees FROM ApplicationTypes
                               WHERE {_PrimaryKeyColumnName} = @ApplicationTypeID";
 
-            SqlCommand command = new SqlCommand(query, connection);
-            command.Parameters.AddWithValue("@ApplicationTypeID", ApplicationTypeID);
+                using (SqlCommand command = new SqlCommand(query, connection))
+                {
+                    command.Parameters.AddWithValue("@ApplicationTypeID", ApplicationTypeID);
 
-            try
-            {
-                connection.Open();
-                object result = command.ExecuteScalar();
+                    try
+                    {
+                        connection.Open();
+                        object result = command.ExecuteScalar();
 
-                if (result != null)
-                    ApplicationTypeFees = Convert.ToSingle(result);
+                        if (result != null)
+                            ApplicationTypeFees = Convert.ToSingle(result);
 
+                    }
+
+                    catch (Exception ex)
+                    {
+                        EventLog.WriteEntry(clsLogManager.EventLogSourceName, ex.Message, EventLogEntryType.Error);
+                    }
+                }
             }
 
-            catch { }
-
-            finally
-            {
-                connection.Close();
-            }
             return ApplicationTypeFees;
         }
 
         public static string GetApplicationTypeTitle(byte ApplicationTypeID)
         {
-            SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString);
-
-            string query = $@"SELECT ApplicationTypeTitle FROM ApplicationTypes
+            using (SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString))
+            {
+                string query = $@"SELECT ApplicationTypeTitle FROM ApplicationTypes
                               WHERE {_PrimaryKeyColumnName} = @ApplicationTypeID";
 
-            SqlCommand command = new SqlCommand(query, connection);
-            command.Parameters.AddWithValue("@ApplicationTypeID", ApplicationTypeID);
+                using (SqlCommand command = new SqlCommand(query, connection))
+                {
+                    command.Parameters.AddWithValue("@ApplicationTypeID", ApplicationTypeID);
 
-            try
-            {
-                connection.Open();
-                object result = command.ExecuteScalar();
+                    try
+                    {
+                        connection.Open();
+                        object result = command.ExecuteScalar();
 
-                if (result != null)
-                    return result.ToString();
+                        if (result != null)
+                            return result.ToString();
+                    }
+
+                    catch (Exception ex)
+                    {
+                        EventLog.WriteEntry(clsLogManager.EventLogSourceName, ex.Message, EventLogEntryType.Error);
+                    }
+                }
             }
 
-            catch { }
-
-            finally
-            {
-                connection.Close();
-            }
             return null;
         }
     }

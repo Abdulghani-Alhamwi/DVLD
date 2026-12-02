@@ -230,5 +230,18 @@ namespace Utility_Library
             return Encoding.UTF8.GetString(DecryptedString);
         }
 
+        public static void AddEncryptionKeyForTheSystem(string EncryptionKeyName, out byte[] EncryptionKey)
+        {
+            if (!CredentialManager.GetStoredCredential(EncryptionKeyName, out byte[] SavedEncryptionKey))
+            {
+                EncryptionKey = GenerateEncryptionKey(16);
+                CredentialManager.StoreCredential(EncryptionKeyName, EncryptionKey);
+            }
+            else
+            {
+                EncryptionKey = SavedEncryptionKey;
+            }
+        }
+
     }
 }

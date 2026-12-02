@@ -1,6 +1,8 @@
 ﻿using System;
-using System.Data.SqlClient;
 using System.Data;
+using System.Data.SqlClient;
+using System.Diagnostics;
+using Utility_Library;
 
 namespace DVLDDataAccessLayer
 {
@@ -11,104 +13,104 @@ namespace DVLDDataAccessLayer
         public static DataTable GetAllCountries()
         {
             DataTable dtCountries = null;
-            SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString);
 
-            string query = "SELECT CountryName FROM Countries";
-
-            SqlCommand command = new SqlCommand(query, connection);
-
-            try
+            using (SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString))
             {
-                connection.Open();
-                SqlDataReader reader = command.ExecuteReader();
+                string query = "SELECT CountryName FROM Countries";
 
-                if (reader.HasRows)
+                using (SqlCommand command = new SqlCommand(query, connection))
                 {
-                    dtCountries = new DataTable();
-                    dtCountries.Load(reader);
+                    try
+                    {
+                        connection.Open();
+                        using (SqlDataReader reader = command.ExecuteReader())
+                        {
+                            if (reader.HasRows)
+                            {
+                                dtCountries = new DataTable();
+                                dtCountries.Load(reader);
+                            }
+
+                        }
+                    }
+
+                    catch (Exception ex)
+                    {
+                        EventLog.WriteEntry(clsLogManager.EventLogSourceName, ex.Message, EventLogEntryType.Error);
+                    }
                 }
-
-                    reader.Close();
             }
 
-            catch { }
-            
-            finally
-            {
-                connection.Close();
-            }
             return dtCountries;
         }
 
-        public static bool Find(byte CountryID,ref string CountryName)
+        public static bool Find(byte CountryID, ref string CountryName)
         {
             bool IsFound = false;
 
-            SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString);
-
-            string query = $@"SELECT CountryName FROM Countries WHERE {_PrimaryKeyColumnName} = @CountryID";
-
-            SqlCommand command = new SqlCommand(query, connection);
-            command.Parameters.AddWithValue("@CountryID", CountryID);
-
-            try
+            using (SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString))
             {
-                connection.Open();
-                object result = command.ExecuteScalar();
+                string query = $@"SELECT CountryName FROM Countries WHERE {_PrimaryKeyColumnName} = @CountryID";
 
-                if (result != null)
+                using (SqlCommand command = new SqlCommand(query, connection))
                 {
-                    IsFound = true;
-                    CountryName = result.ToString();
+                    command.Parameters.AddWithValue("@CountryID", CountryID);
+
+                    try
+                    {
+                        connection.Open();
+                        object result = command.ExecuteScalar();
+
+                        if (result != null)
+                        {
+                            IsFound = true;
+                            CountryName = result.ToString();
+                        }
+
+                    }
+
+                    catch (Exception ex)
+                    {
+                        EventLog.WriteEntry(clsLogManager.EventLogSourceName, ex.Message, EventLogEntryType.Error);
+                    }
                 }
-
             }
 
-            catch
-            {
-                IsFound = false;
-            }
-
-            finally
-            {
-                connection.Close();
-            }
             return IsFound;
         }
 
-        public static bool Find(string CountryName,ref byte CountryID)
+        public static bool Find(string CountryName, ref byte CountryID)
         {
             bool IsFound = false;
 
-            SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString);
-
-            string query = $@"SELECT {_PrimaryKeyColumnName} FROM Countries WHERE CountryName = @CountryName";
-
-            SqlCommand command = new SqlCommand(query, connection);
-            command.Parameters.AddWithValue("@CountryName", CountryName);
-
-            try
+            using (SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString))
             {
-                connection.Open();
-                object result = command.ExecuteScalar();
+                string query = $@"SELECT {_PrimaryKeyColumnName} FROM Countries WHERE CountryName = @CountryName";
 
-                if (result != null)
+                using (SqlCommand command = new SqlCommand(query, connection))
                 {
-                    IsFound = true;
-                    CountryID = Convert.ToByte(result);
+                    command.Parameters.AddWithValue("@CountryName", CountryName);
+
+                    try
+                    {
+                        connection.Open();
+                        object result = command.ExecuteScalar();
+
+                        if (result != null)
+                        {
+                            IsFound = true;
+                            CountryID = Convert.ToByte(result);
+                        }
+
+                    }
+
+                    catch (Exception ex)
+                    {
+                        EventLog.WriteEntry(clsLogManager.EventLogSourceName, ex.Message, EventLogEntryType.Error);
+                    }
                 }
-
             }
 
-            catch
-            {
-                IsFound = false;
-            }
-
-            finally
-            {
-                connection.Close();
-            }
             return IsFound;
         }
     }

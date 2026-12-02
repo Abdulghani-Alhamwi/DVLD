@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Data;
 using System.Data.SqlClient;
+using System.Diagnostics;
 using Utility_Library;
 
 namespace DVLDDataAccessLayer
@@ -38,34 +39,38 @@ namespace DVLDDataAccessLayer
                 query = _GetQueryForOffsetPagination(NumberOfRowsToOffset, ColumnNameToOrderBy, SortDirection);
             }
 
-            SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString);
-
-            SqlCommand command = new SqlCommand(query, connection);
-            command.Parameters.AddWithValue("@WantedNumOfRecords", WantedNumOfRecords);
-
-            if (NumberOfRowsToOffset != -1 && ColumnNameToOrderBy != _PrimaryKeyViewedColumnName)
-                command.Parameters.AddWithValue("@NumberOfRowsToOffset", NumberOfRowsToOffset);
-
-            try
+            using (SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString))
             {
-                connection.Open();
-                SqlDataReader reader = command.ExecuteReader();
 
-                if (reader.HasRows)
+                using (SqlCommand command = new SqlCommand(query, connection))
                 {
-                    dtDetainedLicenses = new DataTable();
-                    dtDetainedLicenses.Load(reader);
+                    command.Parameters.AddWithValue("@WantedNumOfRecords", WantedNumOfRecords);
+
+                    if (NumberOfRowsToOffset != -1 && ColumnNameToOrderBy != _PrimaryKeyViewedColumnName)
+                        command.Parameters.AddWithValue("@NumberOfRowsToOffset", NumberOfRowsToOffset);
+
+                    try
+                    {
+                        connection.Open();
+
+                        using (SqlDataReader reader = command.ExecuteReader())
+                        {
+                            if (reader.HasRows)
+                            {
+                                dtDetainedLicenses = new DataTable();
+                                dtDetainedLicenses.Load(reader);
+                            }
+
+                        }
+                    }
+
+                    catch (Exception ex)
+                    {
+                        EventLog.WriteEntry(clsLogManager.EventLogSourceName, ex.Message, EventLogEntryType.Error);
+                    }
                 }
-
-                reader.Close();
             }
 
-            catch { }
-
-            finally
-            {
-                connection.Close();
-            }
             return dtDetainedLicenses;
         }
 
@@ -118,210 +123,227 @@ namespace DVLDDataAccessLayer
 
         public static DataTable GetColumnsNamesForView()
         {
-            SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString);
+            DataTable dtLDLApplications = null;
 
-            SqlCommand command = new SqlCommand(_QueryWithoutPagination, connection);
-            command.Parameters.AddWithValue("@WantedNumOfRecords", 0);
-
-            try
+            using (SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString))
             {
-                connection.Open();
-                SqlDataReader reader = command.ExecuteReader();
+                using (SqlCommand command = new SqlCommand(_QueryWithoutPagination, connection))
+                {
+                    command.Parameters.AddWithValue("@WantedNumOfRecords", 0);
 
-                DataTable dtLDLApplications = new DataTable();
-                dtLDLApplications.Load(reader);
-                reader.Close();
+                    try
+                    {
+                        connection.Open();
+                        using (SqlDataReader reader = command.ExecuteReader())
+                        {
 
-                return dtLDLApplications;
+                            dtLDLApplications = new DataTable();
+                            dtLDLApplications.Load(reader);
+                        }
+                    }
+
+                    catch (Exception ex)
+                    {
+                        EventLog.WriteEntry(clsLogManager.EventLogSourceName, ex.Message, EventLogEntryType.Error);
+                    }
+                }
             }
 
-            catch { }
-
-            finally
-            {
-                connection.Close();
-            }
-
-            return null;
+            return dtLDLApplications;
         }
 
         public static bool IsDetainedLicense(int LocalLicenseID)
         {
-            SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString);
-            string query = "SELECT Detained = 1 FROM DetainedLicenses WHERE LicenseID = @LicenseID AND IsReleased = 0";
-
-            SqlCommand command = new SqlCommand(query,connection);
-            command.Parameters.AddWithValue("@LicenseID", LocalLicenseID);
-
-            try
+            using (SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString))
             {
-                connection.Open();
-                object result = command.ExecuteScalar();
+                string query = "SELECT Detained = 1 FROM DetainedLicenses WHERE LicenseID = @LicenseID AND IsReleased = 0";
 
-                if (result != null)
-                    return true;
+                using (SqlCommand command = new SqlCommand(query, connection))
+                {
+                    command.Parameters.AddWithValue("@LicenseID", LocalLicenseID);
+
+                    try
+                    {
+                        connection.Open();
+                        object result = command.ExecuteScalar();
+
+                        if (result != null)
+                            return true;
+                    }
+
+                    catch (Exception ex)
+                    {
+                        EventLog.WriteEntry(clsLogManager.EventLogSourceName, ex.Message, EventLogEntryType.Error);
+                    }
+                }
             }
 
-            catch { }
-
-            finally
-            {
-                connection.Close();
-            }
             return false;
         }
 
-        public static int AddNewDetainedLicense(int LocalLicenseID,DateTime DetainDate, float FineFees,int CreatedByUserID)
+        public static int AddNewDetainedLicense(int LocalLicenseID, DateTime DetainDate, float FineFees, int CreatedByUserID)
         {
-            SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString);
-
-            string query = @"INSERT INTO DetainedLicenses VALUES (@LicenseID,@DetainDate,@FineFees,@CreatedByUserID,0,null,null,null);
+            using (SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString))
+            {
+                string query = @"INSERT INTO DetainedLicenses VALUES (@LicenseID,@DetainDate,@FineFees,@CreatedByUserID,0,null,null,null);
                              SELECT SCOPE_IDENTITY();";
 
-            SqlCommand command = new SqlCommand(query, connection);
-            command.Parameters.AddWithValue("@LicenseID", LocalLicenseID);
-            command.Parameters.AddWithValue("@DetainDate", DetainDate);
-            command.Parameters.AddWithValue("@FineFees", FineFees);
-            command.Parameters.AddWithValue("@CreatedByUserID", CreatedByUserID);
+                using (SqlCommand command = new SqlCommand(query, connection))
+                {
+                    command.Parameters.AddWithValue("@LicenseID", LocalLicenseID);
+                    command.Parameters.AddWithValue("@DetainDate", DetainDate);
+                    command.Parameters.AddWithValue("@FineFees", FineFees);
+                    command.Parameters.AddWithValue("@CreatedByUserID", CreatedByUserID);
 
-            try
-            {
-                connection.Open();
+                    try
+                    {
+                        connection.Open();
 
-                object result = command.ExecuteScalar();
+                        object result = command.ExecuteScalar();
 
-                if (result != null)
-                    return Convert.ToInt32(result);
+                        if (result != null)
+                            return Convert.ToInt32(result);
+                    }
+
+                    catch (Exception ex)
+                    {
+                        EventLog.WriteEntry(clsLogManager.EventLogSourceName, ex.Message, EventLogEntryType.Error);
+                    }
+                }
             }
 
-            catch { }
-
-            finally
-            {
-                connection.Close();
-            }
             return -1;
         }
 
         public static bool ReleaseDetainedLicense(int DetainID, int ReleasedByUserID, int ReleaseApplicationID)
         {
             byte AffectedRows = 0;
-            SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString);
-
-            string query = @"UPDATE DetainedLicenses SET IsReleased = 1, ReleaseDate = @ReleaseDate,
+            using (SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString))
+            {
+                string query = @"UPDATE DetainedLicenses SET IsReleased = 1, ReleaseDate = @ReleaseDate,
                              ReleasedByUserID = @ReleasedByUserID, ReleaseApplicationID = @ReleaseApplicationID
                              WHERE DetainID = @DetainID";
 
-            SqlCommand command = new SqlCommand(query, connection);
-            command.Parameters.AddWithValue("@ReleaseDate", DateTime.Now);
-            command.Parameters.AddWithValue("@ReleasedByUserID", ReleasedByUserID);
-            command.Parameters.AddWithValue("@ReleaseApplicationID", ReleaseApplicationID);
-            command.Parameters.AddWithValue("@DetainID", DetainID);
+                using (SqlCommand command = new SqlCommand(query, connection))
+                {
+                    command.Parameters.AddWithValue("@ReleaseDate", DateTime.Now);
+                    command.Parameters.AddWithValue("@ReleasedByUserID", ReleasedByUserID);
+                    command.Parameters.AddWithValue("@ReleaseApplicationID", ReleaseApplicationID);
+                    command.Parameters.AddWithValue("@DetainID", DetainID);
 
-            try
-            {
-                connection.Open();
-                AffectedRows = Convert.ToByte(command.ExecuteNonQuery());
+                    try
+                    {
+                        connection.Open();
+                        AffectedRows = Convert.ToByte(command.ExecuteNonQuery());
+                    }
+
+                    catch (Exception ex)
+                    {
+                        EventLog.WriteEntry(clsLogManager.EventLogSourceName, ex.Message, EventLogEntryType.Error);
+                    }
+                }
             }
 
-            catch { }
-
-            finally
-            {
-                connection.Close();
-            }
             return (AffectedRows != 0);
         }
 
         public static bool FindDetainInfoByDetainID(int DetainID, ref int LocalLicenseID, ref DateTime DetainDate, ref float FineFees, ref int CreatedByUserID, ref bool IsReleased, ref DateTime ReleaseDate, ref int ReleasedByUserID, ref int ReleaseApplicationID)
         {
             bool IsFound = false;
-            SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString);
 
-            string query = "SELECT * FROM DetainedLicenses WHERE DetainID = @DetainID ORDER BY DetainID DESC";
-
-            SqlCommand command = new SqlCommand(query, connection);
-            command.Parameters.AddWithValue("@DetainID", DetainID);
-
-            try
+            using (SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString))
             {
-                connection.Open();
+                string query = "SELECT * FROM DetainedLicenses WHERE DetainID = @DetainID ORDER BY DetainID DESC";
 
-                SqlDataReader reader = command.ExecuteReader();
-                if (reader.Read())
+                using (SqlCommand command = new SqlCommand(query, connection))
                 {
-                    LocalLicenseID = (int)reader["LocalLicenseID"];
-                    DetainDate = (DateTime)reader["DetainDate"];
-                    FineFees = Convert.ToSingle(reader["FineFees"]);
-                    CreatedByUserID = (int)reader["CreatedByUserID"];
-                    IsReleased = (bool)reader["IsReleased"];
+                    command.Parameters.AddWithValue("@DetainID", DetainID);
 
-                    if (reader["ReleaseDate"] != DBNull.Value)
-                        ReleaseDate = (DateTime)reader["ReleaseDate"];
+                    try
+                    {
+                        connection.Open();
 
-                    if (reader["ReleasedByUserID"] != DBNull.Value)
-                        ReleasedByUserID = (int)reader["ReleasedByUserID"];
+                        using (SqlDataReader reader = command.ExecuteReader())
+                        {
+                            if (reader.Read())
+                            {
+                                LocalLicenseID = (int)reader["LocalLicenseID"];
+                                DetainDate = (DateTime)reader["DetainDate"];
+                                FineFees = Convert.ToSingle(reader["FineFees"]);
+                                CreatedByUserID = (int)reader["CreatedByUserID"];
+                                IsReleased = (bool)reader["IsReleased"];
 
-                    if (reader["ReleaseApplicationID"] != DBNull.Value)
-                        ReleaseApplicationID = (int)reader["ReleaseApplicationID"];
+                                if (reader["ReleaseDate"] != DBNull.Value)
+                                    ReleaseDate = (DateTime)reader["ReleaseDate"];
 
-                    IsFound = true;
+                                if (reader["ReleasedByUserID"] != DBNull.Value)
+                                    ReleasedByUserID = (int)reader["ReleasedByUserID"];
+
+                                if (reader["ReleaseApplicationID"] != DBNull.Value)
+                                    ReleaseApplicationID = (int)reader["ReleaseApplicationID"];
+
+                                IsFound = true;
+                            }
+                        }
+                    }
+
+                    catch (Exception ex)
+                    {
+                        EventLog.WriteEntry(clsLogManager.EventLogSourceName, ex.Message, EventLogEntryType.Error);
+                    }
                 }
-                reader.Close();
             }
 
-            catch { }
-
-            finally
-            {
-                connection.Close();
-            }
             return IsFound;
         }
 
         public static bool FindDetainInfoByLicenseID(int LocalLicenseID, ref int DetainID, ref DateTime DetainDate, ref float FineFees, ref int CreatedByUserID, ref bool IsReleased, ref DateTime ReleaseDate, ref int ReleasedByUserID, ref int ReleaseApplicationID)
         {
             bool IsFound = false;
-            SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString);
 
-            string query = "SELECT * FROM DetainedLicenses WHERE LicenseID = @LicenseID ORDER BY DetainID DESC";
-
-            SqlCommand command = new SqlCommand(query, connection);
-            command.Parameters.AddWithValue("@LicenseID", LocalLicenseID);
-
-            try
+            using (SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString))
             {
-                connection.Open();
+                string query = "SELECT * FROM DetainedLicenses WHERE LicenseID = @LicenseID ORDER BY DetainID DESC";
 
-                SqlDataReader reader = command.ExecuteReader();
-                if (reader.Read())
+                using (SqlCommand command = new SqlCommand(query, connection))
                 {
-                    DetainID = (int)reader["DetainID"];
-                    DetainDate = (DateTime)reader["DetainDate"];
-                    FineFees = Convert.ToSingle(reader["FineFees"]);
-                    CreatedByUserID = (int)reader["CreatedByUserID"];
-                    IsReleased = (bool)reader["IsReleased"];
+                    command.Parameters.AddWithValue("@LicenseID", LocalLicenseID);
 
-                    if (reader["ReleaseDate"] != DBNull.Value)
-                        ReleaseDate = (DateTime)reader["ReleaseDate"];
+                    try
+                    {
+                        connection.Open();
 
-                    if (reader["ReleasedByUserID"] != DBNull.Value)
-                        ReleasedByUserID = (int)reader["ReleasedByUserID"];
+                        using (SqlDataReader reader = command.ExecuteReader())
+                        {
+                            if (reader.Read())
+                            {
+                                DetainID = (int)reader["DetainID"];
+                                DetainDate = (DateTime)reader["DetainDate"];
+                                FineFees = Convert.ToSingle(reader["FineFees"]);
+                                CreatedByUserID = (int)reader["CreatedByUserID"];
+                                IsReleased = (bool)reader["IsReleased"];
 
-                    if (reader["ReleaseApplicationID"] != DBNull.Value)
-                        ReleaseApplicationID = (int)reader["ReleaseApplicationID"];
+                                if (reader["ReleaseDate"] != DBNull.Value)
+                                    ReleaseDate = (DateTime)reader["ReleaseDate"];
 
-                    IsFound = true;
+                                if (reader["ReleasedByUserID"] != DBNull.Value)
+                                    ReleasedByUserID = (int)reader["ReleasedByUserID"];
+
+                                if (reader["ReleaseApplicationID"] != DBNull.Value)
+                                    ReleaseApplicationID = (int)reader["ReleaseApplicationID"];
+
+                                IsFound = true;
+                            }
+                        }
+                    }
+
+                    catch (Exception ex)
+                    {
+                        EventLog.WriteEntry(clsLogManager.EventLogSourceName, ex.Message, EventLogEntryType.Error);
+                    }
                 }
-                reader.Close();
             }
 
-            catch { }
-
-            finally
-            {
-                connection.Close();
-            }
             return IsFound;
         }
         
@@ -378,42 +400,43 @@ namespace DVLDDataAccessLayer
         {
             DataTable dtFilteredData = null;
 
-            SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString);
-
-            string query = _GetDataFilteringQuery(WantedNumOfRecords, ColumnNameToFilterBy, ref ValueToFilterBy,
-                ColumnNameToOrderBy, SortDirection, LastBroughtDetainID, NumberOfRowsToOffset, WildChar);
-
-            SqlCommand command = new SqlCommand(query, connection);
-            command.Parameters.AddWithValue("@WantedNumOfRecords", WantedNumOfRecords);
-
-            command.Parameters.AddWithValue("@Value", ValueToFilterBy);
-
-            if (WildChar != null)
-                command.Parameters.AddWithValue("@WildChar", WildChar);
-
-            if (NumberOfRowsToOffset != -1 && ColumnNameToOrderBy != _PrimaryKeyViewedColumnName)
-                command.Parameters.AddWithValue("@NumberOfRowsToOffset", NumberOfRowsToOffset);
-
-            try
+            using (SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString))
             {
-                connection.Open();
+                string query = _GetDataFilteringQuery(WantedNumOfRecords, ColumnNameToFilterBy, ref ValueToFilterBy,
+                    ColumnNameToOrderBy, SortDirection, LastBroughtDetainID, NumberOfRowsToOffset, WildChar);
 
-                SqlDataReader reader = command.ExecuteReader();
-
-                if (reader.HasRows)
+                using (SqlCommand command = new SqlCommand(query, connection))
                 {
-                    dtFilteredData = new DataTable();
-                    dtFilteredData.Load(reader);
+                    command.Parameters.AddWithValue("@WantedNumOfRecords", WantedNumOfRecords);
+
+                    command.Parameters.AddWithValue("@Value", ValueToFilterBy);
+
+                    if (WildChar != null)
+                        command.Parameters.AddWithValue("@WildChar", WildChar);
+
+                    if (NumberOfRowsToOffset != -1 && ColumnNameToOrderBy != _PrimaryKeyViewedColumnName)
+                        command.Parameters.AddWithValue("@NumberOfRowsToOffset", NumberOfRowsToOffset);
+
+                    try
+                    {
+                        connection.Open();
+
+                        using (SqlDataReader reader = command.ExecuteReader())
+                        {
+                            if (reader.HasRows)
+                            {
+                                dtFilteredData = new DataTable();
+                                dtFilteredData.Load(reader);
+                            }
+
+                        }
+                    }
+
+                    catch (Exception ex)
+                    {
+                        EventLog.WriteEntry(clsLogManager.EventLogSourceName, ex.Message, EventLogEntryType.Error);
+                    }
                 }
-
-                reader.Close();
-            }
-
-            catch { }
-
-            finally
-            {
-                connection.Close();
             }
 
             return dtFilteredData;
@@ -421,28 +444,29 @@ namespace DVLDDataAccessLayer
 
         public static int GetTotalCount()
         {
-            SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString);
-
-            string query = $@"SELECT Count({_PrimaryKeyColumnName}) FROM DetainedLicenses";
-
-            SqlCommand command = new SqlCommand(query, connection);
-
-            try
+            using (SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString))
             {
-                connection.Open();
+                string query = $@"SELECT Count({_PrimaryKeyColumnName}) FROM DetainedLicenses";
 
-                object result = command.ExecuteScalar();
+                using (SqlCommand command = new SqlCommand(query, connection))
+                {
+                    try
+                    {
+                        connection.Open();
 
-                if (result != null)
-                    return Convert.ToInt32(result);
+                        object result = command.ExecuteScalar();
+
+                        if (result != null)
+                            return Convert.ToInt32(result);
+                    }
+
+                    catch (Exception ex)
+                    {
+                        EventLog.WriteEntry(clsLogManager.EventLogSourceName, ex.Message, EventLogEntryType.Error);
+                    }
+                }
             }
 
-            catch { }
-
-            finally
-            {
-                connection.Close();
-            }
             return -1;
         }
 

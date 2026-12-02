@@ -97,9 +97,10 @@
             this.chbRememberMe.Location = new System.Drawing.Point(281, 357);
             this.chbRememberMe.Name = "chbRememberMe";
             this.chbRememberMe.Size = new System.Drawing.Size(200, 35);
-            this.chbRememberMe.TabIndex = 3;
+            this.chbRememberMe.TabIndex = 2;
             this.chbRememberMe.Text = "Remember Me";
             this.chbRememberMe.UseVisualStyleBackColor = true;
+            this.chbRememberMe.CheckedChanged += new System.EventHandler(this.chbRememberMe_CheckedChanged);
             // 
             // pbPassword
             // 
@@ -125,7 +126,7 @@
             this.txtPassword.ScrollBars = System.Windows.Forms.ScrollBars.Horizontal;
             this.txtPassword.Size = new System.Drawing.Size(316, 38);
             this.txtPassword.TabIndex = 1;
-            this.txtPassword.Tag = "First Name";
+            this.txtPassword.Tag = "";
             // 
             // pbPerson
             // 
@@ -150,7 +151,7 @@
             this.txtUserName.ScrollBars = System.Windows.Forms.ScrollBars.Horizontal;
             this.txtUserName.Size = new System.Drawing.Size(316, 38);
             this.txtUserName.TabIndex = 0;
-            this.txtUserName.Tag = "First Name";
+            this.txtUserName.Tag = "";
             // 
             // lblPasswordTitle
             // 
@@ -184,10 +185,10 @@
             this.btnLogin.Font = new System.Drawing.Font("Tahoma", 19F);
             this.btnLogin.Image = global::DVLDPresentationLayer.Properties.Resources.sign_in_32;
             this.btnLogin.ImageAlign = System.Drawing.ContentAlignment.MiddleLeft;
-            this.btnLogin.Location = new System.Drawing.Point(254, 453);
+            this.btnLogin.Location = new System.Drawing.Point(256, 453);
             this.btnLogin.Name = "btnLogin";
             this.btnLogin.Size = new System.Drawing.Size(170, 47);
-            this.btnLogin.TabIndex = 4;
+            this.btnLogin.TabIndex = 3;
             this.btnLogin.Text = "Login";
             this.btnLogin.UseVisualStyleBackColor = true;
             this.btnLogin.Click += new System.EventHandler(this.btnLogin_Click);
@@ -213,7 +214,7 @@
             this.btnClose.Location = new System.Drawing.Point(582, 17);
             this.btnClose.Name = "btnClose";
             this.btnClose.Size = new System.Drawing.Size(48, 47);
-            this.btnClose.TabIndex = 5;
+            this.btnClose.TabIndex = 4;
             this.btnClose.UseVisualStyleBackColor = true;
             this.btnClose.Click += new System.EventHandler(this.btnClose_Click);
             // 
@@ -233,6 +234,8 @@
             this.Name = "frmLoginScreen";
             this.ShowIcon = false;
             this.StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen;
+            this.Load += new System.EventHandler(this.frmLoginScreen_Load);
+            this.Shown += new System.EventHandler(this.frmLoginScreen_Shown);
             ((System.ComponentModel.ISupportInitialize)(this.pbLoginImage)).EndInit();
             this.spcLoginInfo.Panel1.ResumeLayout(false);
             this.spcLoginInfo.Panel2.ResumeLayout(false);

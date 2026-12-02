@@ -1,250 +1,14 @@
 ﻿using System;
 using System.Data;
 using System.Data.SqlClient;
+using System.Diagnostics;
+using Utility_Library;
 
 namespace DVLDDataAccessLayer
 {
     public class clsLicenseClassData
     {
         private static readonly string _PrimaryKeyColumnName = "LicenseClassID";
-
-        public static DataTable GetLicenseClassesNames()
-        {
-            DataTable dtLicenseClassesNames = null;
-
-            SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString);
-
-            string query = "SELECT ClassName FROM LicenseClasses";
-            SqlCommand command = new SqlCommand(query, connection);
-
-            try
-            {
-                connection.Open();
-                SqlDataReader reader = command.ExecuteReader();
-
-                if(reader.HasRows)
-                {
-                    dtLicenseClassesNames = new DataTable();
-                    dtLicenseClassesNames.Load(reader);
-                }
-                reader.Close();
-            }
-
-            catch { }
-
-            finally
-            {
-                connection.Close();
-            }
-
-            return dtLicenseClassesNames;
-        }
-
-        public static byte GetLicenseClassID(string LicenseClassName)
-        {
-            byte LicenseClassID = 0;
-            SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString);
-
-            string query = $@"SELECT {_PrimaryKeyColumnName} FROM LicenseClasses WHERE ClassName = @ClassName";
-
-            SqlCommand command = new SqlCommand(query, connection);
-            command.Parameters.AddWithValue("@ClassName", LicenseClassName);
-
-            try
-            {
-                connection.Open();
-
-                object result = command.ExecuteScalar();
-
-                if (result != null)
-                    LicenseClassID = Convert.ToByte(result);
-            }
-
-            catch { }
-
-            finally
-            {
-                connection.Close();
-            }
-
-            return LicenseClassID;
-        }
-
-        public static string GetLicenseClassName(byte LicenseClassID)
-        {
-            SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString);
-
-            string query = $@"SELECT ClassName FROM LicenseClasses WHERE {_PrimaryKeyColumnName} = @LicenseClassID";
-
-            SqlCommand command = new SqlCommand(query, connection);
-            command.Parameters.AddWithValue("@LicenseClassID", LicenseClassID);
-
-            try
-            {
-                connection.Open();
-
-                object result = command.ExecuteScalar();
-
-                if (result != null)
-                    return result.ToString();
-            }
-
-            catch { }
-
-            finally
-            {
-                connection.Close();
-            }
-
-            return null;
-        }
-
-        public static byte GetMinimumAllowedAge(byte LicenseClassID)
-        {
-            SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString);
-
-            string query = $@"SELECT MinimumAllowedAge FROM LicenseClasses WHERE {_PrimaryKeyColumnName} = @LicenseClassID";
-
-            SqlCommand command = new SqlCommand(query, connection);
-            command.Parameters.AddWithValue("@LicenseClassID", LicenseClassID);
-
-            try
-            {
-                connection.Open();
-                object result = command.ExecuteScalar();
-
-                if (result != null)
-                    return Convert.ToByte(result);
-            }
-
-            catch { }
-
-            finally
-            {
-                connection.Close();
-            }
-
-            return 0;
-        }
-
-        public static bool GetLicenseClassInfoByID(byte LicenseClassID, ref string ClassName, ref string ClassDescription
-            , ref byte MinimumAllowedAge, ref byte DefaultValidityLength, ref float ClassFees)
-        {
-            bool IsFound = false;
-            SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString);
-
-            string query = $@"SELECT ClassName, ClassDescription, MinimumAllowedAge, DefaultValidityLength, ClassFees
-                              FROM LicenseClasses WHERE {_PrimaryKeyColumnName} = @LicenseClassID";
-
-            SqlCommand command = new SqlCommand(query, connection);
-            command.Parameters.AddWithValue("@LicenseClassID", LicenseClassID);
-
-            try
-            {
-                connection.Open();
-
-                SqlDataReader reader = command.ExecuteReader();
-
-                if(reader.Read())
-                {
-                    ClassName = (string)reader["ClassName"];
-                    ClassDescription = (string)reader["ClassDescription"];
-                    MinimumAllowedAge = (byte)reader["MinimumAllowedAge"];
-                    DefaultValidityLength = (byte)reader["DefaultValidityLength"];
-                    ClassFees = Convert.ToSingle(reader["ClassFees"]);
-                    IsFound = true;
-                }
-
-                reader.Close();
-            }
-
-            catch { }
-
-            finally
-            {
-                connection.Close();
-            }
-
-            return IsFound;
-        }
-
-        public static bool GetLicenseClassInfoByClassName(string ClassName, ref byte LicenseClassID, ref string ClassDescription
-           , ref byte MinimumAllowedAge, ref byte DefaultValidityLength, ref float ClassFees)
-        {
-            bool IsFound = false;
-            SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString);
-
-            string query = @"SELECT LicenseClassID, ClassDescription, MinimumAllowedAge, DefaultValidityLength, ClassFees
-                              FROM LicenseClasses WHERE ClassName = @ClassName";
-
-            SqlCommand command = new SqlCommand(query, connection);
-            command.Parameters.AddWithValue("@ClassName", ClassName);
-
-            try
-            {
-                connection.Open();
-
-                SqlDataReader reader = command.ExecuteReader();
-
-                if (reader.Read())
-                {
-                    LicenseClassID = (byte)reader["LicenseClassID"];
-                    ClassDescription = (string)reader["ClassDescription"];
-                    MinimumAllowedAge = (byte)reader["MinimumAllowedAge"];
-                    DefaultValidityLength = (byte)reader["DefaultValidityLength"];
-                    ClassFees = Convert.ToSingle(reader["ClassFees"]);
-                    IsFound = true;
-                }
-
-                reader.Close();
-            }
-
-            catch { }
-
-            finally
-            {
-                connection.Close();
-            }
-
-            return IsFound;
-        }
-
-        public static byte AddNewLicenseClass(string ClassName, string ClassDescription
-        , byte MinimumAllowedAge, byte DefaultValidityLength, float ClassFees)
-        {
-            SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString);
-
-            string query = @"INSERT INTO LicenseClasses (ClassName,ClassDescription,MinimumAllowedAge,DefaultValidityLength,ClassFees) 
-                             VALUES (@ClassName,@ClassDescription,@MinimumAllowedAge,@DefaultValidityLength,@ClassFees);
-                             SELECT SCOPE_IDENTITY()";
-
-            SqlCommand command = new SqlCommand(query, connection);
-            command.Parameters.AddWithValue("@ClassName", ClassName);
-            command.Parameters.AddWithValue("@ClassDescription", ClassDescription);
-            command.Parameters.AddWithValue("@MinimumAllowedAge", MinimumAllowedAge);
-            command.Parameters.AddWithValue("@DefaultValidityLength", DefaultValidityLength);
-            command.Parameters.AddWithValue("@ClassFees", ClassFees);
-
-            try
-            {
-                connection.Open();
-
-                object result = command.ExecuteScalar();
-
-                if (result != null) 
-                    return Convert.ToByte(result);
-            }
-
-            catch { }
-
-            finally
-            {
-                connection.Close();
-            }
-
-            return 0;
-        }
-
 
         private enum _enUpdatableColumns : byte
         {
@@ -269,6 +33,256 @@ namespace DVLDDataAccessLayer
 
             }
         }
+
+        public static DataTable GetLicenseClassesNames()
+        {
+            DataTable dtLicenseClassesNames = null;
+
+            using (SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString))
+            {
+                string query = "SELECT ClassName FROM LicenseClasses";
+
+                using (SqlCommand command = new SqlCommand(query, connection))
+                {
+
+                    try
+                    {
+                        connection.Open();
+                        using (SqlDataReader reader = command.ExecuteReader())
+                        {
+                            if (reader.HasRows)
+                            {
+                                dtLicenseClassesNames = new DataTable();
+                                dtLicenseClassesNames.Load(reader);
+                            }
+                        }
+                    }
+
+                    catch (Exception ex)
+                    {
+                        EventLog.WriteEntry(clsLogManager.EventLogSourceName, ex.Message, EventLogEntryType.Error);
+                    }
+                }
+            }
+
+            return dtLicenseClassesNames;
+        }
+
+        public static byte GetLicenseClassID(string LicenseClassName)
+        {
+            byte LicenseClassID = 0;
+
+            using (SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString))
+            {
+                string query = $@"SELECT {_PrimaryKeyColumnName} FROM LicenseClasses WHERE ClassName = @ClassName";
+
+                using (SqlCommand command = new SqlCommand(query, connection))
+                {
+                    command.Parameters.AddWithValue("@ClassName", LicenseClassName);
+
+                    try
+                    {
+                        connection.Open();
+
+                        object result = command.ExecuteScalar();
+
+                        if (result != null)
+                            LicenseClassID = Convert.ToByte(result);
+                    }
+
+                    catch (Exception ex)
+                    {
+                        EventLog.WriteEntry(clsLogManager.EventLogSourceName, ex.Message, EventLogEntryType.Error);
+                    }
+                }
+            }
+
+            return LicenseClassID;
+        }
+
+        public static string GetLicenseClassName(byte LicenseClassID)
+        {
+            using (SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString))
+            {
+                string query = $@"SELECT ClassName FROM LicenseClasses WHERE {_PrimaryKeyColumnName} = @LicenseClassID";
+
+                using (SqlCommand command = new SqlCommand(query, connection))
+                {
+                    command.Parameters.AddWithValue("@LicenseClassID", LicenseClassID);
+
+                    try
+                    {
+                        connection.Open();
+
+                        object result = command.ExecuteScalar();
+
+                        if (result != null)
+                            return result.ToString();
+                    }
+
+                    catch (Exception ex)
+                    {
+                        EventLog.WriteEntry(clsLogManager.EventLogSourceName, ex.Message, EventLogEntryType.Error);
+                    }
+                }
+            }
+
+            return null;
+        }
+
+        public static byte GetMinimumAllowedAge(byte LicenseClassID)
+        {
+            using (SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString))
+            {
+                string query = $@"SELECT MinimumAllowedAge FROM LicenseClasses WHERE {_PrimaryKeyColumnName} = @LicenseClassID";
+
+                using (SqlCommand command = new SqlCommand(query, connection))
+                {
+                    command.Parameters.AddWithValue("@LicenseClassID", LicenseClassID);
+
+                    try
+                    {
+                        connection.Open();
+                        object result = command.ExecuteScalar();
+
+                        if (result != null)
+                            return Convert.ToByte(result);
+                    }
+
+                    catch (Exception ex)
+                    {
+                        EventLog.WriteEntry(clsLogManager.EventLogSourceName, ex.Message, EventLogEntryType.Error);
+                    }
+                }
+            }
+
+            return 0;
+        }
+
+        public static bool GetLicenseClassInfoByID(byte LicenseClassID, ref string ClassName, ref string ClassDescription
+            , ref byte MinimumAllowedAge, ref byte DefaultValidityLength, ref float ClassFees)
+        {
+            bool IsFound = false;
+
+            using (SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString))
+            {
+                string query = $@"SELECT ClassName, ClassDescription, MinimumAllowedAge, DefaultValidityLength, ClassFees
+                              FROM LicenseClasses WHERE {_PrimaryKeyColumnName} = @LicenseClassID";
+
+                using (SqlCommand command = new SqlCommand(query, connection))
+                {
+                    command.Parameters.AddWithValue("@LicenseClassID", LicenseClassID);
+
+                    try
+                    {
+                        connection.Open();
+
+                        using (SqlDataReader reader = command.ExecuteReader())
+                        {
+                            if (reader.Read())
+                            {
+                                ClassName = (string)reader["ClassName"];
+                                ClassDescription = (string)reader["ClassDescription"];
+                                MinimumAllowedAge = (byte)reader["MinimumAllowedAge"];
+                                DefaultValidityLength = (byte)reader["DefaultValidityLength"];
+                                ClassFees = Convert.ToSingle(reader["ClassFees"]);
+                                IsFound = true;
+                            }
+                        }
+
+                    }
+
+                    catch (Exception ex)
+                    {
+                        EventLog.WriteEntry(clsLogManager.EventLogSourceName, ex.Message, EventLogEntryType.Error);
+                    }
+                }
+            }
+
+            return IsFound;
+        }
+
+        public static bool GetLicenseClassInfoByClassName(string ClassName, ref byte LicenseClassID, ref string ClassDescription
+           , ref byte MinimumAllowedAge, ref byte DefaultValidityLength, ref float ClassFees)
+        {
+            bool IsFound = false;
+            using (SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString))
+            {
+
+                string query = @"SELECT LicenseClassID, ClassDescription, MinimumAllowedAge, DefaultValidityLength, ClassFees
+                              FROM LicenseClasses WHERE ClassName = @ClassName";
+
+                using (SqlCommand command = new SqlCommand(query, connection))
+                {
+                    command.Parameters.AddWithValue("@ClassName", ClassName);
+
+                    try
+                    {
+                        connection.Open();
+
+                        using (SqlDataReader reader = command.ExecuteReader())
+                        {
+
+                            if (reader.Read())
+                            {
+                                LicenseClassID = (byte)reader["LicenseClassID"];
+                                ClassDescription = (string)reader["ClassDescription"];
+                                MinimumAllowedAge = (byte)reader["MinimumAllowedAge"];
+                                DefaultValidityLength = (byte)reader["DefaultValidityLength"];
+                                ClassFees = Convert.ToSingle(reader["ClassFees"]);
+                                IsFound = true;
+                            }
+
+                        }
+                    }
+
+                    catch (Exception ex)
+                    {
+                        EventLog.WriteEntry(clsLogManager.EventLogSourceName, ex.Message, EventLogEntryType.Error);
+                    }
+                }
+            }
+
+            return IsFound;
+        }
+
+        public static byte AddNewLicenseClass(string ClassName, string ClassDescription
+        , byte MinimumAllowedAge, byte DefaultValidityLength, float ClassFees)
+        {
+            using (SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString))
+            {
+                string query = @"INSERT INTO LicenseClasses (ClassName,ClassDescription,MinimumAllowedAge,DefaultValidityLength,ClassFees) 
+                             VALUES (@ClassName,@ClassDescription,@MinimumAllowedAge,@DefaultValidityLength,@ClassFees);
+                             SELECT SCOPE_IDENTITY()";
+
+                using (SqlCommand command = new SqlCommand(query, connection))
+                {
+                    command.Parameters.AddWithValue("@ClassName", ClassName);
+                    command.Parameters.AddWithValue("@ClassDescription", ClassDescription);
+                    command.Parameters.AddWithValue("@MinimumAllowedAge", MinimumAllowedAge);
+                    command.Parameters.AddWithValue("@DefaultValidityLength", DefaultValidityLength);
+                    command.Parameters.AddWithValue("@ClassFees", ClassFees);
+
+                    try
+                    {
+                        connection.Open();
+
+                        object result = command.ExecuteScalar();
+
+                        if (result != null)
+                            return Convert.ToByte(result);
+                    }
+
+                    catch (Exception ex)
+                    {
+                        EventLog.WriteEntry(clsLogManager.EventLogSourceName, ex.Message, EventLogEntryType.Error);
+                    }
+                }
+            }
+
+            return 0;
+        }
+
         private static void _ResetChangedOldValues(string ClassName, string ClassDescription, byte MinimumAllowedAge, byte DefaultValidityLength, float ClassFees, clsOldLicenseClassInfo OldLicneseClassData)
         {
             if (ClassName != OldLicneseClassData.ClassName)
@@ -378,7 +392,7 @@ namespace DVLDDataAccessLayer
 
             query += $" WHERE {_PrimaryKeyColumnName} = @LicenseClassID";
 
-            _ResetChangedOldValues(ClassName, ClassDescription,MinimumAllowedAge, DefaultValidityLength, ClassFees, OldLicenseClassInfo);
+            _ResetChangedOldValues(ClassName, ClassDescription, MinimumAllowedAge, DefaultValidityLength, ClassFees, OldLicenseClassInfo);
 
             return query;
         }
@@ -388,43 +402,43 @@ namespace DVLDDataAccessLayer
                , byte MinimumAllowedAge, byte DefaultValidityLength, float ClassFees, clsOldLicenseClassInfo OldLicenseClassInfo, bool HasOldInfoChangedFully)
         {
             byte AffectedRows = 0;
-            SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString);
 
-            string query = _GetUpdateQuery(ClassName,ClassDescription,MinimumAllowedAge,DefaultValidityLength,ClassFees, OldLicenseClassInfo,HasOldInfoChangedFully);
-
-            SqlCommand command = new SqlCommand(query, connection);
-
-            if(OldLicenseClassInfo.ClassName == null)
-            command.Parameters.AddWithValue("@ClassName", ClassName);
-
-            if (OldLicenseClassInfo.ClassDescription == null)
-                command.Parameters.AddWithValue("@ClassDescription", ClassDescription);
-
-            if (OldLicenseClassInfo.MinimumAllowedAge == 0)
-                command.Parameters.AddWithValue("@MinimumAllowedAge", MinimumAllowedAge);
-
-            if (OldLicenseClassInfo.DefaultValidityLength == 0)
-                command.Parameters.AddWithValue("@DefaultValidityLength", DefaultValidityLength);
-
-            if (OldLicenseClassInfo.ClassFees == -1)
-                command.Parameters.AddWithValue("@ClassFees", ClassFees);
-
-            try
+            using (SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString))
             {
-                connection.Open();
+                string query = _GetUpdateQuery(ClassName, ClassDescription, MinimumAllowedAge, DefaultValidityLength, ClassFees, OldLicenseClassInfo, HasOldInfoChangedFully);
 
-                AffectedRows = Convert.ToByte(command.ExecuteNonQuery());
-            }
+                using (SqlCommand command = new SqlCommand(query, connection))
+                {
+                    if (OldLicenseClassInfo.ClassName == null)
+                        command.Parameters.AddWithValue("@ClassName", ClassName);
 
-            catch { }
+                    if (OldLicenseClassInfo.ClassDescription == null)
+                        command.Parameters.AddWithValue("@ClassDescription", ClassDescription);
 
-            finally
-            {
-                connection.Close();
+                    if (OldLicenseClassInfo.MinimumAllowedAge == 0)
+                        command.Parameters.AddWithValue("@MinimumAllowedAge", MinimumAllowedAge);
+
+                    if (OldLicenseClassInfo.DefaultValidityLength == 0)
+                        command.Parameters.AddWithValue("@DefaultValidityLength", DefaultValidityLength);
+
+                    if (OldLicenseClassInfo.ClassFees == -1)
+                        command.Parameters.AddWithValue("@ClassFees", ClassFees);
+
+                    try
+                    {
+                        connection.Open();
+
+                        AffectedRows = Convert.ToByte(command.ExecuteNonQuery());
+                    }
+
+                    catch (Exception ex)
+                    {
+                        EventLog.WriteEntry(clsLogManager.EventLogSourceName, ex.Message, EventLogEntryType.Error);
+                    }
+                }
             }
 
             return (AffectedRows > 0);
         }
-
     }
 }

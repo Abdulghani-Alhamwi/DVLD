@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Data;
 using System.Data.SqlClient;
+using System.Diagnostics;
 using Utility_Library;
 
 namespace DVLDDataAccessLayer
@@ -64,34 +65,37 @@ namespace DVLDDataAccessLayer
                 query = _GetQueryForOffsetPagination(NumberOfRowsToOffset, ColumnNameToOrderBy, SortDirection);
             }
 
-            SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString);
-
-            SqlCommand command = new SqlCommand(query, connection);
-            command.Parameters.AddWithValue("@WantedNumOfRecords", WantedNumOfRecords);
-
-            if (NumberOfRowsToOffset != -1 && ColumnNameToOrderBy != _PrimaryKeyViewedColumnName)
-                command.Parameters.AddWithValue("@NumberOfRowsToOffset", NumberOfRowsToOffset);
-
-            try
+            using (SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString))
             {
-                connection.Open();
-                SqlDataReader reader = command.ExecuteReader();
-
-                if (reader.HasRows)
+                using (SqlCommand command = new SqlCommand(query, connection))
                 {
-                    dtUsers = new DataTable();
-                    dtUsers.Load(reader);
+                    command.Parameters.AddWithValue("@WantedNumOfRecords", WantedNumOfRecords);
+
+                    if (NumberOfRowsToOffset != -1 && ColumnNameToOrderBy != _PrimaryKeyViewedColumnName)
+                        command.Parameters.AddWithValue("@NumberOfRowsToOffset", NumberOfRowsToOffset);
+
+                    try
+                    {
+                        connection.Open();
+                        using (SqlDataReader reader = command.ExecuteReader())
+                        {
+
+                            if (reader.HasRows)
+                            {
+                                dtUsers = new DataTable();
+                                dtUsers.Load(reader);
+                            }
+
+                        }
+                    }
+
+                    catch (Exception ex)
+                    {
+                        EventLog.WriteEntry(clsLogManager.EventLogSourceName, ex.Message, EventLogEntryType.Error);
+                    }
                 }
-
-                 reader.Close();
             }
 
-            catch { }
-
-            finally
-            {
-                connection.Close();
-            }
             return dtUsers;
         }
 
@@ -135,68 +139,76 @@ namespace DVLDDataAccessLayer
 
         public static DataTable GetColumnsNamesForView()
         {
-            SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString);
-            string query = _QueryWithoutPagination;
-
-            SqlCommand command = new SqlCommand(query, connection);
-            command.Parameters.AddWithValue("@WantedNumOfRecords", 0);
-
-            try
+            using (SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString))
             {
-                connection.Open();
-                SqlDataReader reader = command.ExecuteReader();
+                string query = _QueryWithoutPagination;
 
-                DataTable dtUsers = new DataTable();
-                dtUsers.Load(reader);
-                reader.Close();
+                using (SqlCommand command = new SqlCommand(query, connection))
+                {
+                    command.Parameters.AddWithValue("@WantedNumOfRecords", 0);
 
-                return dtUsers;
+                    try
+                    {
+                        connection.Open();
+
+                        using (SqlDataReader reader = command.ExecuteReader())
+                        {
+
+                            DataTable dtUsers = new DataTable();
+                            dtUsers.Load(reader);
+
+                            return dtUsers;
+                        }
+                    }
+
+                    catch (Exception ex)
+                    {
+                        EventLog.WriteEntry(clsLogManager.EventLogSourceName, ex.Message, EventLogEntryType.Error);
+                    }
+
+                }
             }
 
-            catch { }
-
-            finally
-            {
-                connection.Close();
-            }
             return null;
         }
 
         public static int AddNewUser(int PersonID, string Username, string UsernameIV, string UsernameHash, string Password, string Salt, bool IsActive, sbyte Permissions)
         {
             int UserID = -1;
-            SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString);
+            using (SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString))
+            {
 
-            string query = @"INSERT INTO Users VALUES (@PersonID, @Username, @UsernameIV, @UsernameHash, @Password, @Salt, @IsActive, @Permissions);
+                string query = @"INSERT INTO Users VALUES (@PersonID, @Username, @UsernameIV, @UsernameHash, @Password, @Salt, @IsActive, @Permissions);
                              SELECT SCOPE_IDENTITY();";
 
-            SqlCommand command = new SqlCommand(query, connection);
-            command.Parameters.AddWithValue("@PersonID", PersonID);
-            command.Parameters.AddWithValue("@Username", Username);
-            command.Parameters.AddWithValue("@UsernameIV", UsernameIV);
-            command.Parameters.AddWithValue("@UsernameHash", UsernameHash);
-            command.Parameters.AddWithValue("@Password", Password);
-            command.Parameters.AddWithValue("@Salt", Salt);
-            command.Parameters.AddWithValue("@IsActive", IsActive);
-            command.Parameters.AddWithValue("@Permissions", Convert.ToInt16(Permissions));
-
-            try
-            {
-                connection.Open();
-
-                object result = command.ExecuteScalar();
-
-                if (result != null)
+                using (SqlCommand command = new SqlCommand(query, connection))
                 {
-                    UserID = Convert.ToInt32(result);
+                    command.Parameters.AddWithValue("@PersonID", PersonID);
+                    command.Parameters.AddWithValue("@Username", Username);
+                    command.Parameters.AddWithValue("@UsernameIV", UsernameIV);
+                    command.Parameters.AddWithValue("@UsernameHash", UsernameHash);
+                    command.Parameters.AddWithValue("@Password", Password);
+                    command.Parameters.AddWithValue("@Salt", Salt);
+                    command.Parameters.AddWithValue("@IsActive", IsActive);
+                    command.Parameters.AddWithValue("@Permissions", Convert.ToInt16(Permissions));
+
+                    try
+                    {
+                        connection.Open();
+
+                        object result = command.ExecuteScalar();
+
+                        if (result != null)
+                        {
+                            UserID = Convert.ToInt32(result);
+                        }
+                    }
+
+                    catch (Exception ex)
+                    {
+                        EventLog.WriteEntry(clsLogManager.EventLogSourceName, ex.Message, EventLogEntryType.Error);
+                    }
                 }
-            }
-
-            catch { }
-
-            finally
-            {
-                connection.Close();
             }
 
             return UserID;
@@ -322,47 +334,50 @@ namespace DVLDDataAccessLayer
         {
             byte AffectedRows = 0;
 
-            SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString);
-
-            string query = _GetUpdateQuery(PersonID, Username, Password, IsActive,Permissions, OldUserData, HasOldDataChangedFully);
-
-            SqlCommand command = new SqlCommand(query, connection);
-            command.Parameters.AddWithValue("@UserID",UserID);
-
-            if (OldUserData.PersonID == -1)
-                command.Parameters.AddWithValue("@PersonID", PersonID);
-
-            if (OldUserData.Username == null)
+            using (SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString))
             {
-                command.Parameters.AddWithValue("@Username", Username);
-                command.Parameters.AddWithValue("@UsernameIV", UsernameIV);
-                command.Parameters.AddWithValue("@UsernameHash", UsernameHash);
+
+                string query = _GetUpdateQuery(PersonID, Username, Password, IsActive, Permissions, OldUserData, HasOldDataChangedFully);
+
+                using (SqlCommand command = new SqlCommand(query, connection))
+                {
+                    command.Parameters.AddWithValue("@UserID", UserID);
+
+                    if (OldUserData.PersonID == -1)
+                        command.Parameters.AddWithValue("@PersonID", PersonID);
+
+                    if (OldUserData.Username == null)
+                    {
+                        command.Parameters.AddWithValue("@Username", Username);
+                        command.Parameters.AddWithValue("@UsernameIV", UsernameIV);
+                        command.Parameters.AddWithValue("@UsernameHash", UsernameHash);
+                    }
+
+                    if (OldUserData.Password == null)
+                    {
+                        command.Parameters.AddWithValue("@Password", Password);
+                        command.Parameters.AddWithValue("@Salt", Salt);
+                    }
+
+                    if (OldUserData.IsActiveCase == null)
+                        command.Parameters.AddWithValue("@IsActive", IsActive);
+
+                    if (OldUserData.Permissions == null)
+                        command.Parameters.AddWithValue("@Permissions", Convert.ToInt16(Permissions));
+
+                    try
+                    {
+                        connection.Open();
+                        AffectedRows = Convert.ToByte(command.ExecuteNonQuery());
+                    }
+
+                    catch (Exception ex)
+                    {
+                        EventLog.WriteEntry(clsLogManager.EventLogSourceName, ex.Message, EventLogEntryType.Error);
+                    }
+                }
             }
 
-            if (OldUserData.Password == null)
-            {
-                command.Parameters.AddWithValue("@Password", Password);
-                command.Parameters.AddWithValue("@Salt", Salt);
-            }
-                
-            if(OldUserData.IsActiveCase == null)
-            command.Parameters.AddWithValue("@IsActive", IsActive);
-
-            if (OldUserData.Permissions == null)
-                command.Parameters.AddWithValue("@Permissions", Convert.ToInt16(Permissions));
-
-            try
-            {
-                connection.Open();
-                AffectedRows = Convert.ToByte(command.ExecuteNonQuery());
-            }
-
-            catch { }
-
-            finally
-            {
-                connection.Close();
-            }
 
             return (AffectedRows > 0);
         }
@@ -371,51 +386,55 @@ namespace DVLDDataAccessLayer
         {
             byte AffectedRows = 0;
 
-            SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString);
-            string query = $@"DELETE FROM Users WHERE {_PrimaryKeyColumnName} = @UserID";
-
-            SqlCommand command = new SqlCommand(query, connection);
-            command.Parameters.AddWithValue("@UserID" , UserID);
-
-            try
+            using (SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString))
             {
-                connection.Open();
+                string query = $@"DELETE FROM Users WHERE {_PrimaryKeyColumnName} = @UserID";
 
-                AffectedRows = Convert.ToByte(command.ExecuteNonQuery());
+                using (SqlCommand command = new SqlCommand(query, connection))
+                {
+                    command.Parameters.AddWithValue("@UserID", UserID);
+
+                    try
+                    {
+                        connection.Open();
+
+                        AffectedRows = Convert.ToByte(command.ExecuteNonQuery());
+                    }
+
+                    catch (Exception ex)
+                    {
+                        EventLog.WriteEntry(clsLogManager.EventLogSourceName, ex.Message, EventLogEntryType.Error);
+                    }
+                }
             }
 
-            catch { }
-
-            finally
-            {
-                connection.Close();
-            }
             return (AffectedRows > 0);
         }
 
         public static bool IsUserExists(int PersonID)
         {
-            SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString);
-
-            string query = @"SELECT Found = 1 FROM Users WHERE PersonID = @PersonID";
-
-            SqlCommand command = new SqlCommand(query, connection);
-            command.Parameters.AddWithValue("@PersonID", PersonID);
-
-            try
+            using (SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString))
             {
-                connection.Open();
-                object result = command.ExecuteScalar();
+                string query = @"SELECT Found = 1 FROM Users WHERE PersonID = @PersonID";
 
-                if (result != null)
-                    return true;
-            }
+                using (SqlCommand command = new SqlCommand(query, connection))
+                {
+                    command.Parameters.AddWithValue("@PersonID", PersonID);
 
-            catch { }
+                    try
+                    {
+                        connection.Open();
+                        object result = command.ExecuteScalar();
 
-            finally
-            {
-                connection.Close();
+                        if (result != null)
+                            return true;
+                    }
+
+                    catch (Exception ex)
+                    {
+                        EventLog.WriteEntry(clsLogManager.EventLogSourceName, ex.Message, EventLogEntryType.Error);
+                    }
+                }
             }
 
             return false;
@@ -423,233 +442,251 @@ namespace DVLDDataAccessLayer
 
         public static bool IsUserAlreadyExists(string UsernameHash)
         {
-            SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString);
-
-            string query = @"SELECT Found = 1 FROM Users WHERE UsernameHash = @UsernameHash";
-
-            SqlCommand command = new SqlCommand(query, connection);
-            command.Parameters.AddWithValue("@UsernameHash", UsernameHash);
-
-            try
+            using (SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString))
             {
-                connection.Open();
-                object result = command.ExecuteScalar();
+                string query = @"SELECT Found = 1 FROM Users WHERE UsernameHash = @UsernameHash";
 
-                if (result != null)
-                    return true;
-            }
+                using (SqlCommand command = new SqlCommand(query, connection))
+                {
+                    command.Parameters.AddWithValue("@UsernameHash", UsernameHash);
 
-            catch { }
+                    try
+                    {
+                        connection.Open();
+                        object result = command.ExecuteScalar();
 
-            finally
-            {
-                connection.Close();
+                        if (result != null)
+                            return true;
+                    }
+
+                    catch (Exception ex)
+                    {
+                        EventLog.WriteEntry(clsLogManager.EventLogSourceName, ex.Message, EventLogEntryType.Error);
+                    }
+                }
             }
 
             return false;
         }
 
-        public static bool Find(int UserID, ref int PersonID, ref string Username,ref string UsernameIV,ref string UsernameHash,
-           ref string Password, ref string Salt, ref bool IsActive,ref sbyte Permissions)
+        public static bool Find(int UserID, ref int PersonID, ref string Username, ref string UsernameIV, ref string UsernameHash,
+           ref string Password, ref string Salt, ref bool IsActive, ref sbyte Permissions)
         {
             bool IsFound = false;
-            SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString);
 
-            string query = $@"SELECT * FROM Users WHERE {_PrimaryKeyColumnName} = @UserID";
-
-            SqlCommand command = new SqlCommand(query, connection);
-            command.Parameters.AddWithValue("@UserID", UserID);
-
-            try
+            using (SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString))
             {
-                connection.Open();
+                string query = $@"SELECT * FROM Users WHERE {_PrimaryKeyColumnName} = @UserID";
 
-                SqlDataReader reader = command.ExecuteReader();
-
-                if(reader.Read())
+                using (SqlCommand command = new SqlCommand(query, connection))
                 {
-                    PersonID = (int) reader["PersonID"];
-                    Username = (string)reader["Username"];
-                    UsernameIV = (string)reader["UsernameIV"];
-                    UsernameHash = (string)reader["UsernameHash"];
-                    Password = (string)reader["Password"];
-                    Salt = (string)reader["Salt"];
-                    IsActive = (bool)reader["IsActive"];
-                    Permissions = Convert.ToSByte(reader["Permissions"]);
+                    command.Parameters.AddWithValue("@UserID", UserID);
 
-                    IsFound = true;
+                    try
+                    {
+                        connection.Open();
+
+                        using (SqlDataReader reader = command.ExecuteReader())
+                        {
+                            if (reader.Read())
+                            {
+                                PersonID = (int)reader["PersonID"];
+                                Username = (string)reader["Username"];
+                                UsernameIV = (string)reader["UsernameIV"];
+                                UsernameHash = (string)reader["UsernameHash"];
+                                Password = (string)reader["Password"];
+                                Salt = (string)reader["Salt"];
+                                IsActive = (bool)reader["IsActive"];
+                                Permissions = Convert.ToSByte(reader["Permissions"]);
+
+                                IsFound = true;
+                            }
+                        }
+                    }
+
+                    catch (Exception ex)
+                    {
+                        EventLog.WriteEntry(clsLogManager.EventLogSourceName, ex.Message, EventLogEntryType.Error);
+                    }
                 }
-                reader.Close();
             }
 
-            catch { }
-
-            finally
-            {
-                connection.Close();
-            }
             return IsFound;
         }
 
         public static void GetUserPasswordWithSalt(int UserID , ref string Password, ref byte[] Salt)
         {
-            SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString);
-
-            string query = $@"SELECT Password, Salt FROM Users WHERE {_PrimaryKeyColumnName} = @UserID";
-
-            SqlCommand command = new SqlCommand(query,connection);
-            command.Parameters.AddWithValue("@UserID", UserID);
-
-            try
+            using (SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString))
             {
-                connection.Open();
+                string query = $@"SELECT Password, Salt FROM Users WHERE {_PrimaryKeyColumnName} = @UserID";
 
-                SqlDataReader reader = command.ExecuteReader();
-                if(reader.Read())
+                using (SqlCommand command = new SqlCommand(query, connection))
                 {
-                    Password = (string)reader["Password"];
-                    Salt = Convert.FromBase64String((string)reader["Salt"]);
+                    command.Parameters.AddWithValue("@UserID", UserID);
+
+                    try
+                    {
+                        connection.Open();
+
+                        using (SqlDataReader reader = command.ExecuteReader())
+                        {
+                            if (reader.Read())
+                            {
+                                Password = (string)reader["Password"];
+                                Salt = Convert.FromBase64String((string)reader["Salt"]);
+                            }
+                        }
+                    }
+
+                    catch (Exception ex)
+                    {
+                        EventLog.WriteEntry(clsLogManager.EventLogSourceName, ex.Message, EventLogEntryType.Error);
+                    }
                 }
-            }
-
-            catch { }
-
-            finally
-            {
-                connection.Close();
             }
         }
 
         public static bool GetLoginInfo(string UsernameHash, ref int UserID, ref string Username, ref string UsernameIV, ref string Password, ref byte[] Salt, ref bool IsActive, ref sbyte Permissions)
         {
-            SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString);
-
-            string query = $@"SELECT UserID, Username, UsernameIV, Password, Salt, IsActive, Permissions FROM Users WHERE UsernameHash = @UsernameHash";
-
-            SqlCommand command = new SqlCommand(query, connection);
-            command.Parameters.AddWithValue("@UsernameHash", UsernameHash);
-
-            try
+            using (SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString))
             {
-                connection.Open();
+                string query = $@"SELECT UserID, Username, UsernameIV, Password, Salt, IsActive, Permissions FROM Users WHERE UsernameHash = @UsernameHash";
 
-                SqlDataReader reader = command.ExecuteReader();
-                if (reader.Read())
+                using (SqlCommand command = new SqlCommand(query, connection))
                 {
-                    UserID = (int)reader[_PrimaryKeyColumnName];
-                    Username = (string)reader["Username"];
-                    UsernameIV = (string)reader["UsernameIV"];
-                    Password = (string)reader["Password"];
-                    Salt = Convert.FromBase64String((string)reader["Salt"]);
-                    IsActive = (bool)reader["IsActive"];
-                    Permissions = Convert.ToSByte(reader["Permissions"]);
+                    command.Parameters.AddWithValue("@UsernameHash", UsernameHash);
 
-                    return true;
+                    try
+                    {
+                        connection.Open();
+
+                        using (SqlDataReader reader = command.ExecuteReader())
+                        {
+                            if (reader.Read())
+                            {
+                                UserID = (int)reader[_PrimaryKeyColumnName];
+                                Username = (string)reader["Username"];
+                                UsernameIV = (string)reader["UsernameIV"];
+                                Password = (string)reader["Password"];
+                                Salt = Convert.FromBase64String((string)reader["Salt"]);
+                                IsActive = (bool)reader["IsActive"];
+                                Permissions = Convert.ToSByte(reader["Permissions"]);
+
+                                return true;
+                            }
+                        }
+                    }
+
+                    catch (Exception ex)
+                    {
+                        EventLog.WriteEntry(clsLogManager.EventLogSourceName, ex.Message, EventLogEntryType.Error);
+                    }
                 }
             }
 
-            catch { }
-
-            finally
-            {
-                connection.Close();
-            }
             return false;
         }
 
         public static bool GetLoginInfo(int UserID, ref string Username, ref string UsernameIV, ref string Password)
         {
-            SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString);
-
-            string query = $@"SELECT Username, UsernameIV, Password FROM Users WHERE {_PrimaryKeyColumnName} = @UserID";
-
-            SqlCommand command = new SqlCommand(query, connection);
-            command.Parameters.AddWithValue("@UserID", UserID);
-
-            try
+            using (SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString))
             {
-                connection.Open();
+                string query = $@"SELECT Username, UsernameIV, Password FROM Users WHERE {_PrimaryKeyColumnName} = @UserID";
 
-                SqlDataReader reader = command.ExecuteReader();
-                if (reader.Read())
+                using (SqlCommand command = new SqlCommand(query, connection))
                 {
-                    Username = (string)reader["Username"];
-                    UsernameIV = (string)reader["UsernameIV"];
-                    Password = (string)reader["Password"];
+                    command.Parameters.AddWithValue("@UserID", UserID);
 
-                    return true;
+                    try
+                    {
+                        connection.Open();
+
+                        using (SqlDataReader reader = command.ExecuteReader())
+                        {
+                            if (reader.Read())
+                            {
+                                Username = (string)reader["Username"];
+                                UsernameIV = (string)reader["UsernameIV"];
+                                Password = (string)reader["Password"];
+
+                                return true;
+                            }
+                        }
+                    }
+
+                    catch (Exception ex)
+                    {
+                        EventLog.WriteEntry(clsLogManager.EventLogSourceName, ex.Message, EventLogEntryType.Error);
+                    }
                 }
             }
 
-            catch { }
-
-            finally
-            {
-                connection.Close();
+                return false;
             }
-            return false;
-        }
 
-        public static bool ChangePassword(int UserID , string Password ,string Salt)
+        public static bool ChangePassword(int UserID, string Password, string Salt)
         {
             byte AffectedRows = 0;
 
-            SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString);
-
-            string query = $@"UPDATE Users SET Password = @Password, Salt = @Salt WHERE {_PrimaryKeyColumnName} = @UserID";
-
-            SqlCommand command = new SqlCommand(query, connection);
-            command.Parameters.AddWithValue("@UserID", UserID);
-            command.Parameters.AddWithValue("@Password", Password);
-            command.Parameters.AddWithValue("@Salt",Salt);
-
-            try
+            using (SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString))
             {
-                connection.Open();
-                AffectedRows = Convert.ToByte(command.ExecuteNonQuery());
+                string query = $@"UPDATE Users SET Password = @Password, Salt = @Salt WHERE {_PrimaryKeyColumnName} = @UserID";
+
+                using (SqlCommand command = new SqlCommand(query, connection))
+                {
+                    command.Parameters.AddWithValue("@UserID", UserID);
+                    command.Parameters.AddWithValue("@Password", Password);
+                    command.Parameters.AddWithValue("@Salt", Salt);
+
+                    try
+                    {
+                        connection.Open();
+                        AffectedRows = Convert.ToByte(command.ExecuteNonQuery());
+                    }
+
+                    catch (Exception ex)
+                    {
+                        EventLog.WriteEntry(clsLogManager.EventLogSourceName, ex.Message, EventLogEntryType.Error);
+                    }
+                }
             }
 
-            catch { }
-
-            finally
-            {
-                connection.Close();
-            }
             return (AffectedRows > 0);
         }
 
         public static bool GetUserName(int UserID, ref string Username, ref string UsernameIV)
         {
-            SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString);
-
-            string query = $"SELECT UserName, UsernameIV FROM Users WHERE {_PrimaryKeyColumnName} = @UserID";
-
-            SqlCommand command = new SqlCommand(query, connection);
-            command.Parameters.AddWithValue("@UserID", UserID);
-
-            try
+            using (SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString))
             {
-                connection.Open();
+                string query = $"SELECT UserName, UsernameIV FROM Users WHERE {_PrimaryKeyColumnName} = @UserID";
 
-                SqlDataReader reader = command.ExecuteReader();
-
-                if(reader.Read())
+                using (SqlCommand command = new SqlCommand(query, connection))
                 {
-                    Username = (string)reader["Username"];
-                    UsernameIV = (string)reader["UsernameIV"];
+                    command.Parameters.AddWithValue("@UserID", UserID);
 
-                    return true;
+                    try
+                    {
+                        connection.Open();
+
+                        using (SqlDataReader reader = command.ExecuteReader())
+                        {
+                            if (reader.Read())
+                            {
+                                Username = (string)reader["Username"];
+                                UsernameIV = (string)reader["UsernameIV"];
+
+                                return true;
+                            }
+                        }
+                    }
+
+                    catch (Exception ex)
+                    {
+                        EventLog.WriteEntry(clsLogManager.EventLogSourceName, ex.Message, EventLogEntryType.Error);
+                    }
                 }
-                reader.Close();
             }
-
-            catch { }
-
-            finally
-            {
-                connection.Close();
-            }
-
+           
             return false;
         }
 
@@ -720,48 +757,47 @@ namespace DVLDDataAccessLayer
             return query;
         }
 
-        public static DataTable GetFilteredData(byte WantedNumOfRecords, string ColumnNameToFilterBy, string ValueToFilterBy, string ColumnNameToOrderBy,string SortDirection,
-            int LastBroughtUserID = -1,int NumberOfRowsToOffset = -1, char? WildChar = null)
+        public static DataTable GetFilteredData(byte WantedNumOfRecords, string ColumnNameToFilterBy, string ValueToFilterBy, string ColumnNameToOrderBy, string SortDirection,
+            int LastBroughtUserID = -1, int NumberOfRowsToOffset = -1, char? WildChar = null)
         {
             DataTable dtFilteredData = null;
 
-            SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString);
-
-            string query = _GetDataFilteringQuery(WantedNumOfRecords, ColumnNameToFilterBy, ref ValueToFilterBy,
-                            ColumnNameToOrderBy, SortDirection, LastBroughtUserID, NumberOfRowsToOffset, WildChar);
-
-            SqlCommand command = new SqlCommand(query, connection);
-            command.Parameters.AddWithValue("@WantedNumOfRecords", WantedNumOfRecords);
-
-            if (ValueToFilterBy != null)
-                command.Parameters.AddWithValue("@Value", ValueToFilterBy);
-
-            if (WildChar != null)
-                command.Parameters.AddWithValue("@WildChar", WildChar);
-
-            if (NumberOfRowsToOffset != -1 && ColumnNameToOrderBy != _PrimaryKeyViewedColumnName)
-                command.Parameters.AddWithValue("@NumberOfRowsToOffset", NumberOfRowsToOffset);
-
-            try
+            using (SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString))
             {
-                connection.Open();
+                string query = _GetDataFilteringQuery(WantedNumOfRecords, ColumnNameToFilterBy, ref ValueToFilterBy,
+                                ColumnNameToOrderBy, SortDirection, LastBroughtUserID, NumberOfRowsToOffset, WildChar);
 
-                SqlDataReader reader = command.ExecuteReader();
-
-                if (reader.HasRows)
+                using (SqlCommand command = new SqlCommand(query, connection))
                 {
-                    dtFilteredData = new DataTable();
-                    dtFilteredData.Load(reader);
+                    command.Parameters.AddWithValue("@WantedNumOfRecords", WantedNumOfRecords);
+
+                    if (ValueToFilterBy != null)
+                        command.Parameters.AddWithValue("@Value", ValueToFilterBy);
+
+                    if (WildChar != null)
+                        command.Parameters.AddWithValue("@WildChar", WildChar);
+
+                    if (NumberOfRowsToOffset != -1 && ColumnNameToOrderBy != _PrimaryKeyViewedColumnName)
+                        command.Parameters.AddWithValue("@NumberOfRowsToOffset", NumberOfRowsToOffset);
+
+                    try
+                    {
+                        connection.Open();
+
+                        using (SqlDataReader reader = command.ExecuteReader())
+                        {
+                            if (reader.HasRows)
+                            {
+                                dtFilteredData = new DataTable();
+                                dtFilteredData.Load(reader);
+                            }
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        EventLog.WriteEntry(clsLogManager.EventLogSourceName, ex.Message, EventLogEntryType.Error);
+                    }
                 }
-
-                reader.Close();
-            }
-
-            catch { }
-
-            finally
-            {
-                connection.Close();
             }
 
             return dtFilteredData;
@@ -769,28 +805,28 @@ namespace DVLDDataAccessLayer
 
         public static int GetTotalUsersCount()
         {
-            SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString);
-
-            string query = $@"SELECT Count({_PrimaryKeyColumnName}) FROM Users";
-
-            SqlCommand command = new SqlCommand(query, connection);
-
-            try
+            using (SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString))
             {
-                connection.Open();
+                string query = $@"SELECT Count({_PrimaryKeyColumnName}) FROM Users";
 
-                object result = command.ExecuteScalar();
+                using (SqlCommand command = new SqlCommand(query, connection))
+                {
+                    try
+                    {
+                        connection.Open();
+                        object result = command.ExecuteScalar();
 
-                if (result != null)
-                    return Convert.ToInt32(result);
+                        if (result != null)
+                            return Convert.ToInt32(result);
+                    }
+
+                    catch (Exception ex)
+                    {
+                        EventLog.WriteEntry(clsLogManager.EventLogSourceName, ex.Message, EventLogEntryType.Error);
+                    }
+                }
             }
 
-            catch { }
-
-            finally
-            {
-                connection.Close();
-            }
             return -1;
         }
 
@@ -839,16 +875,15 @@ namespace DVLDDataAccessLayer
         {
             Dictionary<int, string> UsersIDsWithIVs = null;
 
-            try
+            using (SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString))
             {
-                using (SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString))
-                {
-                    string query = $@"SELECT UserID, UsernameIV FROM Users";
+                string query = $@"SELECT UserID, UsernameIV FROM Users";
 
-                    using (SqlCommand command = new SqlCommand(query, connection))
+                using (SqlCommand command = new SqlCommand(query, connection))
+                {
+                    try
                     {
                         connection.Open();
-
                         using (SqlDataReader reader = command.ExecuteReader())
                         {
                             if (reader.HasRows)
@@ -862,10 +897,13 @@ namespace DVLDDataAccessLayer
                             }
                         }
                     }
+
+                    catch (Exception ex)
+                    {
+                        EventLog.WriteEntry(clsLogManager.EventLogSourceName,ex.Message,EventLogEntryType.Error);
+                    }
                 }
             }
-
-            catch { }
 
             return UsersIDsWithIVs;
         }

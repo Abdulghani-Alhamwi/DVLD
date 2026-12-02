@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Data;
 using System.Data.SqlClient;
+using System.Diagnostics;
 using Utility_Library;
 
 namespace DVLDDataAccessLayer
@@ -37,7 +38,7 @@ namespace DVLDDataAccessLayer
             }
         }
 
-        public static DataTable GetTestAppointments(byte WantedNumOfRecords , byte TestTypeID,int LocalDrivingLicenseAppID, int _LastBroughtAppointmentID = -1
+        public static DataTable GetTestAppointments(byte WantedNumOfRecords, byte TestTypeID, int LocalDrivingLicenseAppID, int _LastBroughtAppointmentID = -1
             , string ColumnNameToOrderBy = null, int NumberOfRowsToOffset = -1, string SortDirection = "DESC")
         {
             DataTable dtTestAppointments = null;
@@ -57,40 +58,43 @@ namespace DVLDDataAccessLayer
                 query = _GetQueryForOffsetPagination(NumberOfRowsToOffset, ColumnNameToOrderBy, SortDirection);
             }
 
-            SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString);
-
-            SqlCommand command = new SqlCommand(query, connection);
-            command.Parameters.AddWithValue("@WantedNumOfRecords", WantedNumOfRecords);
-
-            command.Parameters.AddWithValue("@TestTypeID", TestTypeID);
-
-            command.Parameters.AddWithValue("@LocalDrivingLicenseAppID", LocalDrivingLicenseAppID);
-
-            if (NumberOfRowsToOffset != -1 && ColumnNameToOrderBy != _PrimaryKeyViewedColumnName)
-                command.Parameters.AddWithValue("@NumberOfRowsToOffset", NumberOfRowsToOffset);
-
-            try
+            using (SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString))
             {
-                connection.Open();
-                SqlDataReader reader = command.ExecuteReader();
 
-                if(reader.HasRows)
+                using (SqlCommand command = new SqlCommand(query, connection))
                 {
-                    dtTestAppointments = new DataTable();
-                    dtTestAppointments.Load(reader);
+                    command.Parameters.AddWithValue("@WantedNumOfRecords", WantedNumOfRecords);
+
+                    command.Parameters.AddWithValue("@TestTypeID", TestTypeID);
+
+                    command.Parameters.AddWithValue("@LocalDrivingLicenseAppID", LocalDrivingLicenseAppID);
+
+                    if (NumberOfRowsToOffset != -1 && ColumnNameToOrderBy != _PrimaryKeyViewedColumnName)
+                        command.Parameters.AddWithValue("@NumberOfRowsToOffset", NumberOfRowsToOffset);
+
+                    try
+                    {
+                        connection.Open();
+
+                        using (SqlDataReader reader = command.ExecuteReader())
+                        {
+                            if (reader.HasRows)
+                            {
+                                dtTestAppointments = new DataTable();
+                                dtTestAppointments.Load(reader);
+                            }
+                        }
+                    }
+
+                    catch (Exception ex)
+                    {
+                        EventLog.WriteEntry(clsLogManager.EventLogSourceName, ex.Message, EventLogEntryType.Error);
+                    }
                 }
-                reader.Close();
-            }
-
-            catch { }
-
-            finally
-            {
-                connection.Close();
             }
 
             return dtTestAppointments;
-    }
+        }
 
         private static string _GetQueryForCursorPagination(int _LastBroughtAppointmentID,string ColumnNameToOrderBy, string SortDirection)
         {
@@ -136,28 +140,32 @@ namespace DVLDDataAccessLayer
 
         public static DataTable GetColumnsNamesForView()
         {
-            SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString);
-
-            SqlCommand command = new SqlCommand(_QueryWithoutPagination, connection);
-            command.Parameters.AddWithValue("@WantedNumOfRecords", 0);
-
-            try
+            using (SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString))
             {
-                connection.Open();
-                SqlDataReader reader = command.ExecuteReader();
 
-                DataTable dtTestAppointments = new DataTable();
-                dtTestAppointments.Load(reader);
-                reader.Close();
+                using (SqlCommand command = new SqlCommand(_QueryWithoutPagination, connection))
+                {
+                    command.Parameters.AddWithValue("@WantedNumOfRecords", 0);
 
-                return dtTestAppointments;
-            }
+                    try
+                    {
+                        connection.Open();
+                        using (SqlDataReader reader = command.ExecuteReader())
+                        {
 
-            catch { }
+                            DataTable dtTestAppointments = new DataTable();
+                            dtTestAppointments.Load(reader);
+                            reader.Close();
 
-            finally
-            {
-                connection.Close();
+                            return dtTestAppointments;
+                        }
+                    }
+
+                    catch (Exception ex)
+                    {
+                        EventLog.WriteEntry(clsLogManager.EventLogSourceName, ex.Message, EventLogEntryType.Error);
+                    }
+                }
             }
 
             return null;
@@ -166,40 +174,41 @@ namespace DVLDDataAccessLayer
         public static int AddNewAppointment(int TestTypeID , int LocalDrivingLicenseAppID, DateTime AppointmentDate , float PaidFees
             , int CreatedByUserID , bool IsLocked,int RetakeTestAppID = -1)
         {
-            SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString);
+            using (SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString))
+            {
+                string query = @"INSERT INTO TestAppointments VALUES (@TestTypeID,@LocalDrivingLicenseAppID,
+                                     @AppointmentDate,@PaidFees,@CreatedByUserID,@IsLocked,@RetakeTestAppID);
+                                     SELECT SCOPE_IDENTITY();";
 
-            string query = @"INSERT INTO TestAppointments VALUES (@TestTypeID,@LocalDrivingLicenseAppID,
-                             @AppointmentDate,@PaidFees,@CreatedByUserID,@IsLocked,@RetakeTestAppID);
-                             SELECT SCOPE_IDENTITY();";
-
-            SqlCommand command = new SqlCommand(query, connection);
-            command.Parameters.AddWithValue("@TestTypeID", TestTypeID);
-            command.Parameters.AddWithValue("@LocalDrivingLicenseAppID", LocalDrivingLicenseAppID);
-            command.Parameters.AddWithValue("@AppointmentDate", AppointmentDate);
-            command.Parameters.AddWithValue("@PaidFees", PaidFees);
-            command.Parameters.AddWithValue("@CreatedByUserID", CreatedByUserID);
-            command.Parameters.AddWithValue("@IsLocked", IsLocked);
-
-            if(RetakeTestAppID == -1)
-                command.Parameters.AddWithValue("@RetakeTestAppID", DBNull.Value);
-            else
-                command.Parameters.AddWithValue("@RetakeTestAppID", RetakeTestAppID);
-
-            try
+                using (SqlCommand command = new SqlCommand(query, connection))
                 {
-                    connection.Open();
-                    object result = command.ExecuteScalar();
+                    command.Parameters.AddWithValue("@TestTypeID", TestTypeID);
+                    command.Parameters.AddWithValue("@LocalDrivingLicenseAppID", LocalDrivingLicenseAppID);
+                    command.Parameters.AddWithValue("@AppointmentDate", AppointmentDate);
+                    command.Parameters.AddWithValue("@PaidFees", PaidFees);
+                    command.Parameters.AddWithValue("@CreatedByUserID", CreatedByUserID);
+                    command.Parameters.AddWithValue("@IsLocked", IsLocked);
 
-                    if (result != null)
-                        return Convert.ToInt32(result);
+                    if (RetakeTestAppID == -1)
+                        command.Parameters.AddWithValue("@RetakeTestAppID", DBNull.Value);
+                    else
+                        command.Parameters.AddWithValue("@RetakeTestAppID", RetakeTestAppID);
+
+                    try
+                    {
+                        connection.Open();
+                        object result = command.ExecuteScalar();
+
+                        if (result != null)
+                            return Convert.ToInt32(result);
+                    }
+
+                    catch (Exception ex)
+                    {
+                        EventLog.WriteEntry(clsLogManager.EventLogSourceName, ex.Message, EventLogEntryType.Error);
+                    }
                 }
-
-                catch { }
-
-                finally
-                {
-                    connection.Close();
-                }
+            }
 
             return -1;
         }
@@ -255,78 +264,83 @@ namespace DVLDDataAccessLayer
             return query;
         }
 
-        public static bool UpdateAppointment(int TestAppointmentID,DateTime AppointmentDate,bool IsLocked, clsOldAppointmentData OldAppointmentData, bool HasOldDataChangedFully)
+        public static bool UpdateAppointment(int TestAppointmentID, DateTime AppointmentDate, bool IsLocked, clsOldAppointmentData OldAppointmentData, bool HasOldDataChangedFully)
         {
             byte AffectedRows = 0;
-            SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString);
 
-            string query = _GetUpdateQuery(AppointmentDate, IsLocked, OldAppointmentData, HasOldDataChangedFully);
-
-
-            SqlCommand command = new SqlCommand(query, connection);
-            command.Parameters.AddWithValue("@TestAppointmentID", TestAppointmentID);
-
-            if(OldAppointmentData.AppointmentDate == null)
-            command.Parameters.AddWithValue("@AppointmentDate", AppointmentDate);
-
-            if(OldAppointmentData.IsLocked == null)
-            command.Parameters.AddWithValue("@IsLocked", IsLocked);
-
-            try
+            using (SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString))
             {
-                connection.Open();
-                AffectedRows = Convert.ToByte(command.ExecuteNonQuery());
-            }
+                string query = _GetUpdateQuery(AppointmentDate, IsLocked, OldAppointmentData, HasOldDataChangedFully);
 
-            catch { }
+                using (SqlCommand command = new SqlCommand(query, connection))
+                {
 
-            finally
-            {
-                connection.Close();
+                    command.Parameters.AddWithValue("@TestAppointmentID", TestAppointmentID);
+
+                    if (OldAppointmentData.AppointmentDate == null)
+                        command.Parameters.AddWithValue("@AppointmentDate", AppointmentDate);
+
+                    if (OldAppointmentData.IsLocked == null)
+                        command.Parameters.AddWithValue("@IsLocked", IsLocked);
+
+                    try
+                    {
+                        connection.Open();
+                        AffectedRows = Convert.ToByte(command.ExecuteNonQuery());
+                    }
+
+                    catch (Exception ex)
+                    {
+                        EventLog.WriteEntry(clsLogManager.EventLogSourceName, ex.Message, EventLogEntryType.Error);
+                    }
+                }
             }
 
             return (AffectedRows > 0);
         }
 
-        public static bool Find(int TestAppointmentID,ref byte TestTypeID,ref int LocalDrivingLicenseAppID, ref DateTime AppointmentDate,
-            ref float PaidFees,ref int CreatedByUserID,ref bool IsLocked,ref int RetakeTestAppID)
+        public static bool Find(int TestAppointmentID, ref byte TestTypeID, ref int LocalDrivingLicenseAppID, ref DateTime AppointmentDate,
+            ref float PaidFees, ref int CreatedByUserID, ref bool IsLocked, ref int RetakeTestAppID)
         {
             bool IsFound = false;
-            SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString);
 
-            string query = $"SELECT * FROM TestAppointments WHERE {_PrimaryKeyColumnName} = @TestAppointmentID";
-
-            SqlCommand command = new SqlCommand(query,connection);
-            command.Parameters.AddWithValue("@TestAppointmentID", TestAppointmentID);
-
-            try
+            using (SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString))
             {
-                connection.Open();
+                string query = $"SELECT * FROM TestAppointments WHERE {_PrimaryKeyColumnName} = @TestAppointmentID";
 
-                SqlDataReader reader = command.ExecuteReader();
-
-                if(reader.Read())
+                using (SqlCommand command = new SqlCommand(query, connection))
                 {
-                    TestTypeID = Convert.ToByte(reader["TestTypeID"]);
-                    LocalDrivingLicenseAppID = (int)reader["LocalDrivingLicenseApplicationID"];
-                    AppointmentDate = (DateTime)reader["AppointmentDate"];
-                    PaidFees = Convert.ToSingle(reader["PaidFees"]);
-                    CreatedByUserID = (int)reader["CreatedByUserID"];
-                    IsLocked = (bool)reader["IsLocked"];
+                    command.Parameters.AddWithValue("@TestAppointmentID", TestAppointmentID);
 
-                    if(reader["RetakeTestApplicationID"]!=DBNull.Value)
-                    RetakeTestAppID = (int)reader["RetakeTestApplicationID"];
+                    try
+                    {
+                        connection.Open();
 
-                    IsFound = true;
+                        using (SqlDataReader reader = command.ExecuteReader())
+                        {
+
+                            if (reader.Read())
+                            {
+                                TestTypeID = Convert.ToByte(reader["TestTypeID"]);
+                                LocalDrivingLicenseAppID = (int)reader["LocalDrivingLicenseApplicationID"];
+                                AppointmentDate = (DateTime)reader["AppointmentDate"];
+                                PaidFees = Convert.ToSingle(reader["PaidFees"]);
+                                CreatedByUserID = (int)reader["CreatedByUserID"];
+                                IsLocked = (bool)reader["IsLocked"];
+
+                                if (reader["RetakeTestApplicationID"] != DBNull.Value)
+                                    RetakeTestAppID = (int)reader["RetakeTestApplicationID"];
+
+                                IsFound = true;
+                            }
+                        }
+                    }
+
+                    catch (Exception ex)
+                    {
+                        EventLog.WriteEntry(clsLogManager.EventLogSourceName, ex.Message, EventLogEntryType.Error);
+                    }
                 }
-                reader.Close();
-            }
-
-            catch { }
-
-            finally 
-            {
-                connection.Close();
             }
 
             return IsFound;
@@ -336,42 +350,45 @@ namespace DVLDDataAccessLayer
             ref DateTime AppointmentDate, ref float PaidFees, ref int CreatedByUserID, ref bool IsLocked, ref int RetakeTestAppID)
         {
             bool IsFound = false;
-            SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString);
 
-            string query = $@"SELECT TOP (1) * FROM TestAppointments WHERE LocalDrivingLicenseApplicationID = @LocalDrivingLicenseApplicationID AND TestTypeID = @TestTypeID
+            using (SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString))
+            {
+                string query = $@"SELECT TOP (1) * FROM TestAppointments WHERE LocalDrivingLicenseApplicationID = @LocalDrivingLicenseApplicationID AND TestTypeID = @TestTypeID
                               ORDER BY TestAppointmentID DESC";
 
-            SqlCommand command = new SqlCommand(query, connection);
-            command.Parameters.AddWithValue("@LocalDrivingLicenseApplicationID", LocalDrivingLicenseApplicationID);
-            command.Parameters.AddWithValue("@TestTypeID", TestTypeID);
-
-            try
-            {
-                connection.Open();
-
-                SqlDataReader reader = command.ExecuteReader();
-
-                if (reader.Read())
+                using (SqlCommand command = new SqlCommand(query, connection))
                 {
-                    TestAppointmentID = (int)reader["TestAppointmentID"];
-                    AppointmentDate = (DateTime)reader["AppointmentDate"];
-                    PaidFees = Convert.ToSingle(reader["PaidFees"]);
-                    CreatedByUserID = (int)reader["CreatedByUserID"];
-                    IsLocked = (bool)reader["IsLocked"];
+                    command.Parameters.AddWithValue("@LocalDrivingLicenseApplicationID", LocalDrivingLicenseApplicationID);
+                    command.Parameters.AddWithValue("@TestTypeID", TestTypeID);
 
-                    if (reader["RetakeTestApplicationID"] != DBNull.Value)
-                        RetakeTestAppID = (int)reader["RetakeTestApplicationID"];
+                    try
+                    {
+                        connection.Open();
 
-                    IsFound = true;
+                        using (SqlDataReader reader = command.ExecuteReader())
+                        {
+
+                            if (reader.Read())
+                            {
+                                TestAppointmentID = (int)reader["TestAppointmentID"];
+                                AppointmentDate = (DateTime)reader["AppointmentDate"];
+                                PaidFees = Convert.ToSingle(reader["PaidFees"]);
+                                CreatedByUserID = (int)reader["CreatedByUserID"];
+                                IsLocked = (bool)reader["IsLocked"];
+
+                                if (reader["RetakeTestApplicationID"] != DBNull.Value)
+                                    RetakeTestAppID = (int)reader["RetakeTestApplicationID"];
+
+                                IsFound = true;
+                            }
+                        }
+                    }
+
+                    catch (Exception ex)
+                    {
+                        EventLog.WriteEntry(clsLogManager.EventLogSourceName, ex.Message, EventLogEntryType.Error);
+                    }
                 }
-                reader.Close();
-            }
-
-            catch { }
-
-            finally
-            {
-                connection.Close();
             }
 
             return IsFound;
@@ -379,30 +396,32 @@ namespace DVLDDataAccessLayer
 
         public static int GetTotalAppointmentsCount(int LocalDrivingLicenseAppID, byte TestTypeID)
         {
-            SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString);
+            using (SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString))
+            {
 
-            string query = $@"SELECT Count({_PrimaryKeyColumnName}) FROM TestAppointments
+                string query = $@"SELECT Count({_PrimaryKeyColumnName}) FROM TestAppointments
                              WHERE LocalDrivingLicenseApplicationID = @LocalDrivingLicenseAppID AND TestTypeID = @TestTypeID";
 
-            SqlCommand command = new SqlCommand(query, connection);
-            command.Parameters.AddWithValue("@LocalDrivingLicenseAppID", LocalDrivingLicenseAppID);
-            command.Parameters.AddWithValue("@TestTypeID", TestTypeID);
+                using (SqlCommand command = new SqlCommand(query, connection))
+                {
+                    command.Parameters.AddWithValue("@LocalDrivingLicenseAppID", LocalDrivingLicenseAppID);
+                    command.Parameters.AddWithValue("@TestTypeID", TestTypeID);
 
-            try
-            {
-                connection.Open();
+                    try
+                    {
+                        connection.Open();
 
-                object result = command.ExecuteScalar();
+                        object result = command.ExecuteScalar();
 
-                if (result != null)
-                    return Convert.ToUInt16(result);
-            }
+                        if (result != null)
+                            return Convert.ToUInt16(result);
+                    }
 
-            catch { }
-
-            finally
-            {
-                connection.Close();
+                    catch (Exception ex)
+                    {
+                        EventLog.WriteEntry(clsLogManager.EventLogSourceName, ex.Message, EventLogEntryType.Error);
+                    }
+                }
             }
 
             return -1;
@@ -410,29 +429,31 @@ namespace DVLDDataAccessLayer
 
         public static bool HasActiveScheduledAppointment(int LocalDrivingLicenseAppID, byte TestTypeID)
         {
-            SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString);
-            string query = @"SELECT Found = 1 FROM TestAppointments
+            using (SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString))
+            {
+                string query = @"SELECT Found = 1 FROM TestAppointments
                              WHERE LocalDrivingLicenseApplicationID = @LocalDrivingLicenseAppID AND TestTypeID = @TestTypeID AND IsLocked = 0";
 
-            SqlCommand command = new SqlCommand(query, connection);
-            command.Parameters.AddWithValue("@LocalDrivingLicenseAppID", LocalDrivingLicenseAppID);
-            command.Parameters.AddWithValue("@TestTypeID", TestTypeID);
+                using (SqlCommand command = new SqlCommand(query, connection))
+                {
+                    command.Parameters.AddWithValue("@LocalDrivingLicenseAppID", LocalDrivingLicenseAppID);
+                    command.Parameters.AddWithValue("@TestTypeID", TestTypeID);
 
-            try
-            {
-                connection.Open();
+                    try
+                    {
+                        connection.Open();
 
-                object result = command.ExecuteScalar();
+                        object result = command.ExecuteScalar();
 
-                if (result != null)
-                    return true;
-            }
+                        if (result != null)
+                            return true;
+                    }
 
-            catch { }
-
-            finally
-            {
-                connection.Close();
+                    catch (Exception ex)
+                    {
+                        EventLog.WriteEntry(clsLogManager.EventLogSourceName, ex.Message, EventLogEntryType.Error);
+                    }
+                }
             }
 
             return false;
@@ -440,28 +461,30 @@ namespace DVLDDataAccessLayer
 
         public static int GetTestID(int TestAppointmentID)
         {
-            SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString);
-            string query = @"SELECT TestID FROM Tests
+            using (SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString))
+            {
+                string query = @"SELECT TestID FROM Tests
                              WHERE TestAppointmentID = @TestAppointmentID";
 
-            SqlCommand command = new SqlCommand(query, connection);
-            command.Parameters.AddWithValue("@TestAppointmentID", TestAppointmentID);
+                using (SqlCommand command = new SqlCommand(query, connection))
+                {
+                    command.Parameters.AddWithValue("@TestAppointmentID", TestAppointmentID);
 
-            try
-            {
-                connection.Open();
+                    try
+                    {
+                        connection.Open();
 
-                object result = command.ExecuteScalar();
+                        object result = command.ExecuteScalar();
 
-                if (result != null)
-                    return Convert.ToInt32(result);
-            }
+                        if (result != null)
+                            return Convert.ToInt32(result);
+                    }
 
-            catch { }
-
-            finally
-            {
-                connection.Close();
+                    catch (Exception ex)
+                    {
+                        EventLog.WriteEntry(clsLogManager.EventLogSourceName, ex.Message, EventLogEntryType.Error);
+                    }
+                }
             }
 
             return -1;

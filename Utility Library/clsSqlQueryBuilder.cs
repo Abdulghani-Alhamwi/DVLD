@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Data;
 using System.Data.SqlClient;
+using System.Diagnostics;
 
 namespace Utility_Library
 {
@@ -14,50 +15,39 @@ namespace Utility_Library
         {
             DataTable dtSortedData = null;
 
-            SqlConnection Connection;
             SqlCommand Command = null;
 
-            if (CustomCommand == null)
+            using (SqlConnection Connection = (CustomCommand == null) ? new SqlConnection(ConnectionString) : CustomConnection)
             {
-                Connection = new SqlConnection(ConnectionString);
-
-                Command = new SqlCommand(Query, Connection);
-                Command.Parameters.AddWithValue("@WantedNumOfRecords", WantedNumOfRecords);
-
-                if (ValueToFilterBy != null)
-                    Command.Parameters.AddWithValue("@Value", ValueToFilterBy);
-
-                if (WildChar != null)
-                    Command.Parameters.AddWithValue("@WildChar", WildChar);
-            }
-
-            else
-                Connection = CustomConnection;
-
-            try
-            {
-                Connection.Open();
-
-                SqlDataReader reader;
-                if (CustomCommand == null)
-                    reader = Command.ExecuteReader();
-                else
-                    reader = CustomCommand.ExecuteReader();
-
-                if (reader.HasRows)
+                using (Command = new SqlCommand(Query, Connection))
                 {
-                    dtSortedData = new DataTable();
-                    dtSortedData.Load(reader);
+                    Command.Parameters.AddWithValue("@WantedNumOfRecords", WantedNumOfRecords);
+
+                    if (ValueToFilterBy != null)
+                        Command.Parameters.AddWithValue("@Value", ValueToFilterBy);
+
+                    if (WildChar != null)
+                        Command.Parameters.AddWithValue("@WildChar", WildChar);
+
+                    try
+                    {
+                        Connection.Open();
+
+                        using (SqlDataReader reader = (CustomCommand == null) ? Command.ExecuteReader() : CustomCommand.ExecuteReader())
+                        {
+                            if (reader.HasRows)
+                            {
+                                dtSortedData = new DataTable();
+                                dtSortedData.Load(reader);
+                            }
+                        }
+                    }
+
+                    catch (Exception ex)
+                    {
+                        EventLog.WriteEntry(clsLogManager.EventLogSourceName, ex.Message, EventLogEntryType.Error);
+                    }
                 }
-
-                reader.Close();
-            }
-
-            catch { }
-
-            finally
-            {
-                Connection.Close();
             }
 
             return dtSortedData;

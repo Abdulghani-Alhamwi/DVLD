@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Data;
 using System.Data.SqlClient;
+using System.Diagnostics;
 using Utility_Library;
 
 namespace DVLDDataAccessLayer
@@ -56,34 +57,37 @@ namespace DVLDDataAccessLayer
                 query = _GetQueryForOffsetPagination(NumberOfRowsToOffset, ColumnNameToOrderBy, SortDirection);
             }
 
-            SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString);
-
-            SqlCommand command = new SqlCommand(query, connection);
-            command.Parameters.AddWithValue("@WantedNumOfRecords", WantedNumOfRecords);
-
-            if (NumberOfRowsToOffset != -1 && ColumnNameToOrderBy != _PrimaryKeyViewedColumnName)
-                command.Parameters.AddWithValue("@NumberOfRowsToOffset", NumberOfRowsToOffset);
-
-            try
+            using (SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString))
             {
-                connection.Open();
 
-                SqlDataReader reader = command.ExecuteReader();
-                if (reader.HasRows)
+                using (SqlCommand command = new SqlCommand(query, connection))
                 {
-                    dtLDLApplications = new DataTable();
-                    dtLDLApplications.Load(reader);
+                    command.Parameters.AddWithValue("@WantedNumOfRecords", WantedNumOfRecords);
+
+                    if (NumberOfRowsToOffset != -1 && ColumnNameToOrderBy != _PrimaryKeyViewedColumnName)
+                        command.Parameters.AddWithValue("@NumberOfRowsToOffset", NumberOfRowsToOffset);
+
+                    try
+                    {
+                        connection.Open();
+
+                        using (SqlDataReader reader = command.ExecuteReader())
+                        {
+                            if (reader.HasRows)
+                            {
+                                dtLDLApplications = new DataTable();
+                                dtLDLApplications.Load(reader);
+                            }
+                        }
+                    }
+
+                    catch (Exception ex)
+                    {
+                        EventLog.WriteEntry(clsLogManager.EventLogSourceName, ex.Message, EventLogEntryType.Error);
+                    }
+
                 }
-                reader.Close();
             }
-
-            catch { }
-
-            finally
-            {
-                connection.Close();
-            }
-
             return dtLDLApplications;
         }
 
@@ -132,59 +136,64 @@ namespace DVLDDataAccessLayer
 
         public static DataTable GetColumnsNamesForView()
         {
-            SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString);
+            DataTable dtLDLApplications = null;
 
-            SqlCommand command = new SqlCommand(_QueryWithoutPagination, connection);
-            command.Parameters.AddWithValue("@WantedNumOfRecords", 0);
-
-            try
+            using (SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString))
             {
-                connection.Open();
-                SqlDataReader reader = command.ExecuteReader();
-                
-                DataTable dtLDLApplications = new DataTable();
-                dtLDLApplications.Load(reader);
-                reader.Close();
 
-                return dtLDLApplications;
+                using (SqlCommand command = new SqlCommand(_QueryWithoutPagination, connection))
+                {
+                    command.Parameters.AddWithValue("@WantedNumOfRecords", 0);
+
+                    try
+                    {
+                        connection.Open();
+                        using (SqlDataReader reader = command.ExecuteReader())
+                        {
+
+                            dtLDLApplications = new DataTable();
+                            dtLDLApplications.Load(reader);
+                        }
+                    }
+
+                    catch (Exception ex)
+                    {
+                        EventLog.WriteEntry(clsLogManager.EventLogSourceName, ex.Message, EventLogEntryType.Error);
+                    }
+                }
             }
 
-            catch { }
-
-            finally
-            {
-                connection.Close();
-            }
-
-            return null;
+            return dtLDLApplications;
         }
 
         public static int _AddNewLocalDrivingLicenseApplication(int ApplicationID, int LicenseClassID)
         {
             int LDLApplicationID = -1;
 
-            SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString);
-            string query = @"INSERT INTO LocalDrivingLicenseApplications VALUES
+            using (SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString))
+            {
+                string query = @"INSERT INTO LocalDrivingLicenseApplications VALUES
                              (@ApplicationID,@LicenseClassID); SELECT SCOPE_IDENTITY();";
 
-            SqlCommand command = new SqlCommand(query, connection);
-            command.Parameters.AddWithValue("@ApplicationID", ApplicationID);
-            command.Parameters.AddWithValue("@LicenseClassID", LicenseClassID);
+                using (SqlCommand command = new SqlCommand(query, connection))
+                {
+                    command.Parameters.AddWithValue("@ApplicationID", ApplicationID);
+                    command.Parameters.AddWithValue("@LicenseClassID", LicenseClassID);
 
-            try
-            {
-                connection.Open();
-                object result = command.ExecuteScalar();
+                    try
+                    {
+                        connection.Open();
+                        object result = command.ExecuteScalar();
 
-                if (result != null)
-                    LDLApplicationID = Convert.ToInt32(result);
-            }
+                        if (result != null)
+                            LDLApplicationID = Convert.ToInt32(result);
+                    }
 
-            catch { }
-
-            finally
-            {
-                connection.Close();
+                    catch (Exception ex)
+                    {
+                        EventLog.WriteEntry(clsLogManager.EventLogSourceName, ex.Message, EventLogEntryType.Error);
+                    }
+                }
             }
 
             return LDLApplicationID;
@@ -212,29 +221,32 @@ namespace DVLDDataAccessLayer
             return query;
         }
 
-        public static bool UpdateLocalDrivingLicenseApplication(int LocalDrivingLicenseApplicationID,int LicenseClassID,int OldLicenseClassID)
+        public static bool UpdateLocalDrivingLicenseApplication(int LocalDrivingLicenseApplicationID, int LicenseClassID, int OldLicenseClassID)
         {
             byte AffectedRows = 0;
-            SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString);
-            string query = _GetUpdateQuery(LicenseClassID,ref OldLicenseClassID);
 
-            SqlCommand command = new SqlCommand(query, connection);
-            command.Parameters.AddWithValue("@LocalDrivingLicenseApplicationID", LocalDrivingLicenseApplicationID);
-
-            if (OldLicenseClassID == -1)
-            command.Parameters.AddWithValue("@LicenseClassID", LicenseClassID);
-
-            try
+            using (SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString))
             {
-                connection.Open();
-                AffectedRows = Convert.ToByte(command.ExecuteNonQuery());
-            }
+                string query = _GetUpdateQuery(LicenseClassID, ref OldLicenseClassID);
 
-            catch { }
+                using (SqlCommand command = new SqlCommand(query, connection))
+                {
+                    command.Parameters.AddWithValue("@LocalDrivingLicenseApplicationID", LocalDrivingLicenseApplicationID);
 
-            finally
-            {
-                connection.Close();
+                    if (OldLicenseClassID == -1)
+                        command.Parameters.AddWithValue("@LicenseClassID", LicenseClassID);
+
+                    try
+                    {
+                        connection.Open();
+                        AffectedRows = Convert.ToByte(command.ExecuteNonQuery());
+                    }
+
+                    catch (Exception ex)
+                    {
+                        EventLog.WriteEntry(clsLogManager.EventLogSourceName, ex.Message, EventLogEntryType.Error);
+                    }
+                }
             }
 
             return (AffectedRows > 0);
@@ -243,34 +255,38 @@ namespace DVLDDataAccessLayer
         public static bool FindByLocalDrivingLicenseAppID(int LocalDrivingLicenseApplicationID, ref int ApplicationID, ref byte LicenseClassID)
         {
             bool IsFound = false;
-            SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString);
-            string query = $@"SELECT * FROM LocalDrivingLicenseApplications
+
+            using (SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString))
+            {
+                string query = $@"SELECT * FROM LocalDrivingLicenseApplications
                              WHERE {_PrimaryKeyColumnName} = @LDLApplicationID";
 
-            SqlCommand command = new SqlCommand(query, connection);
-            command.Parameters.AddWithValue("@LDLApplicationID", LocalDrivingLicenseApplicationID);
-
-            try
-            {
-                connection.Open();
-
-                SqlDataReader reader = command.ExecuteReader();
-
-                if (reader.Read())
+                using (SqlCommand command = new SqlCommand(query, connection))
                 {
-                    ApplicationID = (int)reader["ApplicationID"];
-                    LicenseClassID = Convert.ToByte(reader["LicenseClassID"]);
+                    command.Parameters.AddWithValue("@LDLApplicationID", LocalDrivingLicenseApplicationID);
 
-                    IsFound = true;
+                    try
+                    {
+                        connection.Open();
+
+                        using (SqlDataReader reader = command.ExecuteReader())
+                        {
+
+                            if (reader.Read())
+                            {
+                                ApplicationID = (int)reader["ApplicationID"];
+                                LicenseClassID = Convert.ToByte(reader["LicenseClassID"]);
+
+                                IsFound = true;
+                            }
+                        }
+                    }
+
+                    catch (Exception ex)
+                    {
+                        EventLog.WriteEntry(clsLogManager.EventLogSourceName, ex.Message, EventLogEntryType.Error);
+                    }
                 }
-                reader.Close();
-            }
-
-            catch { }
-
-            finally
-            {
-                connection.Close();
             }
 
             return IsFound;
@@ -279,34 +295,37 @@ namespace DVLDDataAccessLayer
         public static bool FindByApplicationID(int ApplicationID, ref int LocalDrivingLicenseApplicationID, ref byte LicenseClassID)
         {
             bool IsFound = false;
-            SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString);
-            string query = $@"SELECT * , LicenseClasses.ClassName FROM LocalDrivingLicenseApplications
+
+            using (SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString))
+            {
+                string query = $@"SELECT * , LicenseClasses.ClassName FROM LocalDrivingLicenseApplications
                              WHERE ApplicationID = @ApplicationID";
 
-            SqlCommand command = new SqlCommand(query, connection);
-            command.Parameters.AddWithValue("@ApplicationID", ApplicationID);
-
-            try
-            {
-                connection.Open();
-
-                SqlDataReader reader = command.ExecuteReader();
-
-                if (reader.Read())
+                using (SqlCommand command = new SqlCommand(query, connection))
                 {
-                    LocalDrivingLicenseApplicationID = (int)reader[_PrimaryKeyColumnName];
-                    LicenseClassID = Convert.ToByte(reader["LicenseClassID"]);
+                    command.Parameters.AddWithValue("@ApplicationID", ApplicationID);
 
-                    IsFound = true;
+                    try
+                    {
+                        connection.Open();
+
+                        using (SqlDataReader reader = command.ExecuteReader())
+                        {
+                            if (reader.Read())
+                            {
+                                LocalDrivingLicenseApplicationID = (int)reader[_PrimaryKeyColumnName];
+                                LicenseClassID = Convert.ToByte(reader["LicenseClassID"]);
+
+                                IsFound = true;
+                            }
+                        }
+                    }
+
+                    catch (Exception ex)
+                    {
+                        EventLog.WriteEntry(clsLogManager.EventLogSourceName, ex.Message, EventLogEntryType.Error);
+                    }
                 }
-                reader.Close();
-            }
-
-            catch { }
-
-            finally
-            {
-                connection.Close();
             }
 
             return IsFound;
@@ -315,25 +334,27 @@ namespace DVLDDataAccessLayer
         public static bool DeleteLocalDrivingLicenseApplication(int LocalDrivingLicenseApplicationID)
         {
             byte AffectedRows = 0;
-            SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString);
 
-            string query = $@"DELETE FROM LocalDrivingLicenseApplications
+            using (SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString))
+            {
+                string query = $@"DELETE FROM LocalDrivingLicenseApplications
                              WHERE {_PrimaryKeyColumnName} = @LDLApplicationID";
 
-            SqlCommand command = new SqlCommand(query, connection);
-            command.Parameters.AddWithValue("@LDLApplicationID", LocalDrivingLicenseApplicationID);
+                using (SqlCommand command = new SqlCommand(query, connection))
+                {
+                    command.Parameters.AddWithValue("@LDLApplicationID", LocalDrivingLicenseApplicationID);
 
-            try
-            {
-                connection.Open();
-                AffectedRows = Convert.ToByte(command.ExecuteNonQuery());
-            }
+                    try
+                    {
+                        connection.Open();
+                        AffectedRows = Convert.ToByte(command.ExecuteNonQuery());
+                    }
 
-            catch { }
-
-            finally
-            {
-                connection.Close();
+                    catch (Exception ex)
+                    {
+                        EventLog.WriteEntry(clsLogManager.EventLogSourceName, ex.Message, EventLogEntryType.Error);
+                    }
+                }
             }
 
             return (AffectedRows > 0);
@@ -341,27 +362,28 @@ namespace DVLDDataAccessLayer
 
         public static int GetApplicationID(int LDLApplicationID)
         {
-            SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString);
-
-            string query = $@"SELECT ApplicationID FROM LocalDrivingLicenseApplications
+            using (SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString))
+            {
+                string query = $@"SELECT ApplicationID FROM LocalDrivingLicenseApplications
                              WHERE {_PrimaryKeyColumnName} = @LDLApplicationID";
 
-            SqlCommand command = new SqlCommand(query, connection);
-            command.Parameters.AddWithValue("@LDLApplicationID", LDLApplicationID);
+                using (SqlCommand command = new SqlCommand(query, connection))
+                {
+                    command.Parameters.AddWithValue("@LDLApplicationID", LDLApplicationID);
 
-            try
-            {
-                connection.Open();
-                object result = command.ExecuteScalar();
+                    try
+                    {
+                        connection.Open();
+                        object result = command.ExecuteScalar();
 
-                return Convert.ToInt32(result);
-            }
+                        return Convert.ToInt32(result);
+                    }
 
-            catch { }
-
-            finally
-            {
-                connection.Close();
+                    catch (Exception ex)
+                    {
+                        EventLog.WriteEntry(clsLogManager.EventLogSourceName, ex.Message, EventLogEntryType.Error);
+                    }
+                }
             }
 
             return -1;
@@ -369,119 +391,127 @@ namespace DVLDDataAccessLayer
 
         public static bool HasPersonApplied(int ApplicantPersonID, byte LicenseClassID, ref byte ApplicationStatus)
         {
-            SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString);
-
-            string query = @"SELECT TOP (1) Applications.ApplicationStatus FROM Applications INNER JOIN LocalDrivingLicenseApplications
+            using (SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString))
+            {
+                string query = @"SELECT TOP (1) Applications.ApplicationStatus FROM Applications INNER JOIN LocalDrivingLicenseApplications
                              ON Applications.ApplicationID = LocalDrivingLicenseApplications.ApplicationID
                              WHERE Applications.ApplicantPersonID = @ApplicantPersonID AND LocalDrivingLicenseApplications.LicenseClassID = @LicenseClassID
                              ORDER BY Applications.ApplicationID DESC";
 
-            SqlCommand command = new SqlCommand(query, connection);
-            command.Parameters.AddWithValue("@ApplicantPersonID", ApplicantPersonID);
-            command.Parameters.AddWithValue("@LicenseClassID", LicenseClassID);
-
-            try
-            {
-                connection.Open();
-                object result = command.ExecuteScalar();
-
-                if (result != null)
+                using (SqlCommand command = new SqlCommand(query, connection))
                 {
-                    ApplicationStatus = Convert.ToByte(result);
-                    return true;
+                    command.Parameters.AddWithValue("@ApplicantPersonID", ApplicantPersonID);
+                    command.Parameters.AddWithValue("@LicenseClassID", LicenseClassID);
+
+                    try
+                    {
+                        connection.Open();
+                        object result = command.ExecuteScalar();
+
+                        if (result != null)
+                        {
+                            ApplicationStatus = Convert.ToByte(result);
+                            return true;
+                        }
+                    }
+
+                    catch (Exception ex)
+                    {
+                        EventLog.WriteEntry(clsLogManager.EventLogSourceName, ex.Message, EventLogEntryType.Error);
+                    }
                 }
             }
 
-            catch { }
-
-            finally
-            {
-                connection.Close();
-            }
             return false;
         }
 
-        public static bool IsPersonAgeAppropriate(int PersonID , byte LicenseClassID)
+        public static bool IsPersonAgeAppropriate(int PersonID, byte LicenseClassID)
         {
-            SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString);
-
-            string query = @"SELECT Valid = 1 WHERE (SELECT DATEDIFF(Year,DateOfBirth,GetDate()) FROM People WHERE PersonID = @PersonID)
+            using (SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString))
+            {
+                string query = @"SELECT Valid = 1 WHERE (SELECT DATEDIFF(Year,DateOfBirth,GetDate()) FROM People WHERE PersonID = @PersonID)
                              >= (SELECT MinimumAllowedAge FROM LicenseClasses WHERE LicenseClassID = @LicenseClassID)";
 
-            SqlCommand command = new SqlCommand(query, connection);
-            command.Parameters.AddWithValue("@PersonID", PersonID);
-            command.Parameters.AddWithValue("@LicenseClassID", LicenseClassID);
+                using (SqlCommand command = new SqlCommand(query, connection))
+                {
+                    command.Parameters.AddWithValue("@PersonID", PersonID);
+                    command.Parameters.AddWithValue("@LicenseClassID", LicenseClassID);
 
-            try
-            {
-                connection.Open();
-                object result = command.ExecuteScalar();
+                    try
+                    {
+                        connection.Open();
+                        object result = command.ExecuteScalar();
 
-                if (result != null)
-                    return true;
+                        if (result != null)
+                            return true;
+                    }
+
+                    catch (Exception ex)
+                    {
+                        EventLog.WriteEntry(clsLogManager.EventLogSourceName, ex.Message, EventLogEntryType.Error);
+                    }
+                }
             }
 
-            catch { }
-
-            finally
-            {
-                connection.Close();
-            }
             return false;
         }
 
         public static int GetLocalDrivingLicenseApplicationID(int ApplicantPersonID)
         {
-            SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString);
-            string query = $@"SELECT {_PrimaryKeyColumnName} FROM LocalDrivingLicenseApplications INNER JOIN Applications
+            using (SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString))
+            {
+                string query = $@"SELECT {_PrimaryKeyColumnName} FROM LocalDrivingLicenseApplications INNER JOIN Applications
                              ON Applications.ApplicantPersonID = @ApplicantPersonID";
 
-            SqlCommand command = new SqlCommand(query, connection);
-            command.Parameters.AddWithValue("@ApplicantPersonID", ApplicantPersonID);
+                using (SqlCommand command = new SqlCommand(query, connection))
+                {
+                    command.Parameters.AddWithValue("@ApplicantPersonID", ApplicantPersonID);
 
-            try
-            {
-                connection.Open();
-                object result = command.ExecuteScalar();
+                    try
+                    {
+                        connection.Open();
+                        object result = command.ExecuteScalar();
 
-                if (result != null)
-                    return Convert.ToInt32(result);
+                        if (result != null)
+                            return Convert.ToInt32(result);
+                    }
+
+                    catch (Exception ex)
+                    {
+                        EventLog.WriteEntry(clsLogManager.EventLogSourceName, ex.Message, EventLogEntryType.Error);
+                    }
+                }
             }
 
-            catch { }
-
-            finally
-            {
-                connection.Close();
-            }
             return -1;
         }
 
         public static int GetTotalLDLApplicationsCount()
         {
-            SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString);
-
-            string query = $@"SELECT Count({_PrimaryKeyColumnName}) FROM LocalDrivingLicenseApplications";
-
-            SqlCommand command = new SqlCommand(query, connection);
-
-            try
+            using (SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString))
             {
-                connection.Open();
+                string query = $@"SELECT Count({_PrimaryKeyColumnName}) FROM LocalDrivingLicenseApplications";
 
-                object result = command.ExecuteScalar();
+                using (SqlCommand command = new SqlCommand(query, connection))
+                {
+                    try
+                    {
+                        connection.Open();
 
-                if (result != null)
-                    return Convert.ToInt32(result);
+                        object result = command.ExecuteScalar();
 
+                        if (result != null)
+                            return Convert.ToInt32(result);
+
+                    }
+
+                    catch (Exception ex)
+                    {
+                        EventLog.WriteEntry(clsLogManager.EventLogSourceName, ex.Message, EventLogEntryType.Error);
+                    }
+                }
             }
 
-            catch { }
-
-            finally
-            {
-                connection.Close();
-            }
             return 0;
         }
 
@@ -489,33 +519,34 @@ namespace DVLDDataAccessLayer
         {
             bool IsFound = false;
 
-            SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString);
-
-            string query = $@"SELECT TOP (1) Found = 1 FROM LocalDrivingLicenseApplications INNER JOIN
+            using (SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString))
+            {
+                string query = $@"SELECT TOP (1) Found = 1 FROM LocalDrivingLicenseApplications INNER JOIN
                               TestAppointments ON LocalDrivingLicenseApplications.LocalDrivingLicenseApplicationID = TestAppointments.LocalDrivingLicenseApplicationID
                               INNER JOIN Tests ON TestAppointments.TestAppointmentID = Tests.TestAppointmentID
                               WHERE LocalDrivingLicenseApplications.LocalDrivingLicenseApplicationID = @LocalDrivingLicenseApplicationID
                               AND TestAppointments.TestTypeID = @TestTypeID";
 
-            SqlCommand command = new SqlCommand(query, connection);
-            command.Parameters.AddWithValue("@LocalDrivingLicenseApplicationID", LocalDrivingLicenseApplicationID);
-            command.Parameters.AddWithValue("@TestTypeID", TestTypeID);
+                using (SqlCommand command = new SqlCommand(query, connection))
+                {
+                    command.Parameters.AddWithValue("@LocalDrivingLicenseApplicationID", LocalDrivingLicenseApplicationID);
+                    command.Parameters.AddWithValue("@TestTypeID", TestTypeID);
 
-            try
-            {
-                connection.Open();
+                    try
+                    {
+                        connection.Open();
 
-                object result = command.ExecuteScalar();
+                        object result = command.ExecuteScalar();
 
-                if (result != null)
-                    IsFound = true;
-            }
+                        if (result != null)
+                            IsFound = true;
+                    }
 
-            catch { }
-
-            finally
-            {
-                connection.Close();
+                    catch (Exception ex)
+                    {
+                        EventLog.WriteEntry(clsLogManager.EventLogSourceName, ex.Message, EventLogEntryType.Error);
+                    }
+                }
             }
 
             return IsFound;
@@ -619,45 +650,46 @@ namespace DVLDDataAccessLayer
         {
             DataTable dtFilteredData = null;
 
-            SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString);
-
-             
-            string query = _GetDataFilteringQuery(WantedNumOfRecords, ColumnNameToFilterBy, ref ValueToFilterBy,
-                            ColumnNameToOrderBy, SortDirection, LastBroughtLDLAppID,NumberOfRowsToOffset, WildChar);
-
-            SqlCommand command = new SqlCommand(query, connection);
-            command.Parameters.AddWithValue("@WantedNumOfRecords", WantedNumOfRecords);
-
-            if (!string.IsNullOrEmpty(ValueToFilterBy))
-                command.Parameters.AddWithValue("@Value", ValueToFilterBy);
-
-
-            if (WildChar != null)
-                command.Parameters.AddWithValue("@WildChar", WildChar);
-
-            if (NumberOfRowsToOffset != -1 && ColumnNameToOrderBy != _PrimaryKeyViewedColumnName)
-                command.Parameters.AddWithValue("@NumberOfRowsToOffset", NumberOfRowsToOffset);
-
-            try
+            using (SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString))
             {
-                connection.Open();
+                string query = _GetDataFilteringQuery(WantedNumOfRecords, ColumnNameToFilterBy, ref ValueToFilterBy,
+                                ColumnNameToOrderBy, SortDirection, LastBroughtLDLAppID, NumberOfRowsToOffset, WildChar);
 
-                SqlDataReader reader = command.ExecuteReader();
-
-                if (reader.HasRows)
+                using (SqlCommand command = new SqlCommand(query, connection))
                 {
-                    dtFilteredData = new DataTable();
-                    dtFilteredData.Load(reader);
+                    command.Parameters.AddWithValue("@WantedNumOfRecords", WantedNumOfRecords);
+
+                    if (!string.IsNullOrEmpty(ValueToFilterBy))
+                        command.Parameters.AddWithValue("@Value", ValueToFilterBy);
+
+
+                    if (WildChar != null)
+                        command.Parameters.AddWithValue("@WildChar", WildChar);
+
+                    if (NumberOfRowsToOffset != -1 && ColumnNameToOrderBy != _PrimaryKeyViewedColumnName)
+                        command.Parameters.AddWithValue("@NumberOfRowsToOffset", NumberOfRowsToOffset);
+
+                    try
+                    {
+                        connection.Open();
+
+                        using (SqlDataReader reader = command.ExecuteReader())
+                        {
+
+                            if (reader.HasRows)
+                            {
+                                dtFilteredData = new DataTable();
+                                dtFilteredData.Load(reader);
+                            }
+                        }
+                    }
+
+                    catch (Exception ex)
+                    {
+                        EventLog.WriteEntry(clsLogManager.EventLogSourceName, ex.Message, EventLogEntryType.Error);
+                    }
+
                 }
-
-                reader.Close();
-            }
-
-            catch { }
-
-            finally
-            {
-                connection.Close();
             }
 
             return dtFilteredData;

@@ -996,3 +996,58 @@ When we create an index on columns , the default ordering for that index be asce
 116) It is better for us to bring original columns names for a table directly from the database and in the UI we control how each column name will be and that is better because it makes it easier to us to bring the viewed column name directly, We can bring data with same columns names directly from the database and in the UI we choose what name for each column we want and by that if we have many UI layers like one for desktop and one for mobile therefore we always will have the original column name in data table and we choose what name we want to put for each column and that would be easier to use to reach column name to use it in code in order to reach that viewed column name it will be directly behind us in code instead of going to data access layer to view the query or run the program each time to bring the viewed column name.
 
 117) We have to protect the code like the code inside the class from the developer outside by putting appropriate validation and also by that we are protecting the code from having a non visible error therefore if an error happened it will show a signal to us like a message.
+
+118) 
+public static void Main()
+{
+    if (GetValueFromWindowsRegistry(enRegistryKey.Local_Machine, SourceName, RegistryValueName, null) == null)
+    {
+        using (WindowsIdentity CurrentIdentity = WindowsIdentity.GetCurrent())
+        {
+            WindowsPrincipal Principal = new WindowsPrincipal(CurrentIdentity);
+
+            if (Principal.IsInRole(WindowsBuiltInRole.Administrator))
+            {
+                if (SaveValueInWindowsRegistry(enRegistryKey.Local_Machine, SourceName, RegistryValueName, SourceName, RegistryValueKind.String))
+                {
+                    CreateEventSource(SourceName, LogName);
+                    return true;
+                }
+
+                else
+                {
+                    MessageBox.Show("Failed To Saved To Windows Registry Under Local Machine Key!\nContact System Admin", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    return false;
+                }
+            }
+
+            else
+            {
+                ProcessStartInfo StartInfo = new ProcessStartInfo
+                {
+                    FileName = Application.ExecutablePath,
+                    UseShellExecute = true,
+                    Verb = "runas"
+                };
+
+                try
+                {
+                    Process process = Process.Start(StartInfo);
+// here we will start a new instance of the app with administrative privileges if the user choose yes when asking him to run application as administrator.
+
+// if the user choose no when requesting for admin privileges we will have win 32 exception therefore we handle it in a try catch blocks and the return false will stay be executed even if an exception happened in the try block because we put it after try catch blocks.
+                }
+
+                catch (Win32Exception)
+                {
+                }
+
+
+		//Applciation.Exit();// These wont work here 			because Application.Run() is not executed yet therefore that wont have effect on closing the application therefore to terminate the application we put return here therefore the main method is terminated and resources are released from the memory and the program will be closed.
+
+                return ;
+            }
+
+Applcation.Run();
+        }
+    }

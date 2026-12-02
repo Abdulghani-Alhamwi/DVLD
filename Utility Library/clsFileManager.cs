@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Diagnostics;
 using System.IO;
 using System.Windows.Forms;
 
@@ -8,20 +9,20 @@ namespace Utility_Library
     {
         public static bool CreateDirectoryIfNotExists(string CreationPath)
         {
-            if(!File.Exists(CreationPath))
+            if (!File.Exists(CreationPath))
             {
                 try
                 {
                     Directory.CreateDirectory(CreationPath);
                 }
 
-                catch(Exception e)
+                catch (Exception ex)
                 {
-                    MessageBox.Show(e.Message,"Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    EventLog.WriteEntry(clsLogManager.EventLogSourceName, ex.Message, EventLogEntryType.Error);
                     return false;
                 }
             }
-                
+
             return true;
         }
 
@@ -31,7 +32,7 @@ namespace Utility_Library
             return clsUtility.GenerateGuid() + fileInfo.Extension;
         }
 
-        public static bool CopyImageToProjectImageFolder(string ProjectImageFolderPath,ref string ImageSourcePath)
+        public static bool CopyImageToProjectImageFolder(string ProjectImageFolderPath, ref string ImageSourcePath)
         {
             if (!CreateDirectoryIfNotExists(ProjectImageFolderPath))
             {
@@ -45,9 +46,9 @@ namespace Utility_Library
                 File.Copy(ImageSourcePath, DestinationFilePath, true);
             }
 
-            catch (IOException e)
+            catch (Exception ex)
             {
-                MessageBox.Show(e.Message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                EventLog.WriteEntry(clsLogManager.EventLogSourceName, ex.Message, EventLogEntryType.Error);
                 return false;
             }
 

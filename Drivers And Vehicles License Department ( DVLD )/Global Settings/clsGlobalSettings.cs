@@ -5,7 +5,13 @@ namespace DVLDPresentationLayer
 {
     internal class clsGlobalSettings
     {
-        public static string EncryptionKeyName = "DVLD_EncryptionKey";
+        public static readonly string EncryptionKeyName = "DVLD_EncryptionKey";
+
+        public static readonly string EventLogSourceName = "DVLD";
+        public static readonly string EventLogName = "Application";
+
+        public static readonly string RegistryValueNameForFirstRun = "Application First Time Run";        
+
         public static string ImagesFolderPath = @"C:\DVLD-People-Images\";
 
         public static int CurrentUserID = -1;

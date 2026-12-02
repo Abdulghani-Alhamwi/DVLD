@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Data;
 using System.Data.SqlClient;
+using System.Diagnostics;
 using Utility_Library;
 
 namespace DVLDDataAccessLayer
@@ -32,41 +33,43 @@ namespace DVLDDataAccessLayer
 
             if (ColumnNameToOrderBy == _PrimaryKeyViewedColumnName)
             {
-                query = _GetQueryForCursorPagination(LastBroughtIntLicenseID, ColumnNameToOrderBy, SortDirection,true);
+                query = _GetQueryForCursorPagination(LastBroughtIntLicenseID, ColumnNameToOrderBy, SortDirection, true);
             }
 
             else
             {
-                query = _GetQueryForOffsetPagination(NumberOfRowsToOffset, ColumnNameToOrderBy, SortDirection,true);
+                query = _GetQueryForOffsetPagination(NumberOfRowsToOffset, ColumnNameToOrderBy, SortDirection, true);
             }
 
-            SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString);
-
-            SqlCommand command = new SqlCommand(query, connection);
-            command.Parameters.AddWithValue("@WantedNumOfRecords", WantedNumOfRecords);
-            command.Parameters.AddWithValue("@DriverID", DriverID);
-
-            if (NumberOfRowsToOffset != -1 && ColumnNameToOrderBy != _PrimaryKeyViewedColumnName)
-                command.Parameters.AddWithValue("@NumberOfRowsToOffset", NumberOfRowsToOffset);
-
-            try
+            using (SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString))
             {
-                connection.Open();
-                SqlDataReader reader = command.ExecuteReader();
 
-                if(reader.HasRows)
+                using (SqlCommand command = new SqlCommand(query, connection))
                 {
-                    dtIntLicenses = new DataTable();
-                    dtIntLicenses.Load(reader);
+                    command.Parameters.AddWithValue("@WantedNumOfRecords", WantedNumOfRecords);
+                    command.Parameters.AddWithValue("@DriverID", DriverID);
+
+                    if (NumberOfRowsToOffset != -1 && ColumnNameToOrderBy != _PrimaryKeyViewedColumnName)
+                        command.Parameters.AddWithValue("@NumberOfRowsToOffset", NumberOfRowsToOffset);
+
+                    try
+                    {
+                        connection.Open();
+                        using (SqlDataReader reader = command.ExecuteReader())
+                        {
+                            if (reader.HasRows)
+                            {
+                                dtIntLicenses = new DataTable();
+                                dtIntLicenses.Load(reader);
+                            }
+                        }
+                    }
+
+                    catch (Exception ex)
+                    {
+                        EventLog.WriteEntry(clsLogManager.EventLogSourceName, ex.Message, EventLogEntryType.Error);
+                    }
                 }
-                reader.Close();
-            }
-
-            catch { }
-
-            finally
-            {
-                connection.Close();
             }
 
             return dtIntLicenses;
@@ -89,33 +92,35 @@ namespace DVLDDataAccessLayer
                 query = _GetQueryForOffsetPagination(NumberOfRowsToOffset, ColumnNameToOrderBy, SortDirection);
             }
 
-            SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString);
-
-            SqlCommand command = new SqlCommand(query, connection);
-            command.Parameters.AddWithValue("@WantedNumOfRecords", WantedNumOfRecords);
-
-            if (NumberOfRowsToOffset != -1 && ColumnNameToOrderBy != _PrimaryKeyViewedColumnName)
-                command.Parameters.AddWithValue("@NumberOfRowsToOffset", NumberOfRowsToOffset);
-
-            try
+            using (SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString))
             {
-                connection.Open();
-                SqlDataReader reader = command.ExecuteReader();
-
-                if (reader.HasRows)
+                using (SqlCommand command = new SqlCommand(query, connection))
                 {
-                    dtIntLicenses = new DataTable();
-                    dtIntLicenses.Load(reader);
+                    command.Parameters.AddWithValue("@WantedNumOfRecords", WantedNumOfRecords);
+
+                    if (NumberOfRowsToOffset != -1 && ColumnNameToOrderBy != _PrimaryKeyViewedColumnName)
+                        command.Parameters.AddWithValue("@NumberOfRowsToOffset", NumberOfRowsToOffset);
+
+                    try
+                    {
+                        connection.Open();
+                        using (SqlDataReader reader = command.ExecuteReader())
+                        {
+
+                            if (reader.HasRows)
+                            {
+                                dtIntLicenses = new DataTable();
+                                dtIntLicenses.Load(reader);
+                            }
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        EventLog.WriteEntry(clsLogManager.EventLogSourceName, ex.Message, EventLogEntryType.Error);
+                    }
                 }
-                reader.Close();
             }
 
-            catch { }
-
-            finally
-            {
-                connection.Close();
-            }
             return dtIntLicenses;
         }
 
@@ -212,67 +217,71 @@ namespace DVLDDataAccessLayer
 
         public static DataTable GetColumnsNamesForView()
         {
-            SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString);
+            DataTable dtLDLApplications = null;
 
-            SqlCommand command = new SqlCommand(_QueryWithoutPagination, connection);
-            command.Parameters.AddWithValue("@WantedNumOfRecords", 0);
-
-            try
+            using (SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString))
             {
-                connection.Open();
-                SqlDataReader reader = command.ExecuteReader();
+                using (SqlCommand command = new SqlCommand(_QueryWithoutPagination, connection))
+                {
+                    command.Parameters.AddWithValue("@WantedNumOfRecords", 0);
 
-                DataTable dtLDLApplications = new DataTable();
-                dtLDLApplications.Load(reader);
-                reader.Close();
+                    try
+                    {
+                        connection.Open();
 
-                return dtLDLApplications;
+                        using (SqlDataReader reader = command.ExecuteReader())
+                        {
+                            dtLDLApplications = new DataTable();
+                            dtLDLApplications.Load(reader);
+                        }
+                    }
+
+                    catch (Exception ex)
+                    {
+                        EventLog.WriteEntry(clsLogManager.EventLogSourceName, ex.Message, EventLogEntryType.Error);
+                    }
+                }
             }
 
-            catch { }
-
-            finally
-            {
-                connection.Close();
-            }
-
-            return null;
+            return dtLDLApplications;
         }
 
-        public static int _AddNewInternationalLicense(int ApplicationID ,int DriverID,int LocalLicenseID,
-            DateTime IssueDate,DateTime ExpirationDate,bool IsActive,int CreatedByUserID)
+        public static int _AddNewInternationalLicense(int ApplicationID, int DriverID, int LocalLicenseID,
+            DateTime IssueDate, DateTime ExpirationDate, bool IsActive, int CreatedByUserID)
         {
-            SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString);
-
-            string query = @"UPDATE InternationalLicenses SET IsActive = 0 WHERE DriverID = @DriverID;
+            using (SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString))
+            {
+                string query = @"UPDATE InternationalLicenses SET IsActive = 0 WHERE DriverID = @DriverID;
                              INSERT INTO InternationalLicenses VALUES (@ApplicationID,@DriverID,@LocalLicenseID,
                              @IssueDate,@ExpirationDate,@IsActive,@CreatedByUserID);
                              SELECT SCOPE_IDENTITY()";
 
-            SqlCommand command = new SqlCommand(query, connection);
-            command.Parameters.AddWithValue("@ApplicationID", ApplicationID);
-            command.Parameters.AddWithValue("@DriverID", DriverID);
-            command.Parameters.AddWithValue("@LocalLicenseID", LocalLicenseID);
-            command.Parameters.AddWithValue("@IssueDate", IssueDate);
-            command.Parameters.AddWithValue("@ExpirationDate", ExpirationDate);
-            command.Parameters.AddWithValue("@IsActive", IsActive);
-            command.Parameters.AddWithValue("@CreatedByUserID", CreatedByUserID);
+                using (SqlCommand command = new SqlCommand(query, connection))
+                {
+                    command.Parameters.AddWithValue("@ApplicationID", ApplicationID);
+                    command.Parameters.AddWithValue("@DriverID", DriverID);
+                    command.Parameters.AddWithValue("@LocalLicenseID", LocalLicenseID);
+                    command.Parameters.AddWithValue("@IssueDate", IssueDate);
+                    command.Parameters.AddWithValue("@ExpirationDate", ExpirationDate);
+                    command.Parameters.AddWithValue("@IsActive", IsActive);
+                    command.Parameters.AddWithValue("@CreatedByUserID", CreatedByUserID);
 
-            try
-            {
-                connection.Open();
-                object result = command.ExecuteScalar();
+                    try
+                    {
+                        connection.Open();
+                        object result = command.ExecuteScalar();
 
-                if (result != null)
-                    return Convert.ToInt32(result);
+                        if (result != null)
+                            return Convert.ToInt32(result);
+                    }
+
+                    catch (Exception ex)
+                    {
+                        EventLog.WriteEntry(clsLogManager.EventLogSourceName, ex.Message, EventLogEntryType.Error);
+                    }
+                }
             }
 
-            catch { }
-
-            finally
-            {
-                connection.Close();
-            }
             return -1;
         }
 
@@ -280,38 +289,41 @@ namespace DVLDDataAccessLayer
            ref DateTime IssueDate, ref DateTime ExpirationDate, ref bool IsActive, ref int CreatedByUserID)
         {
             bool IsFound = false;
-            SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString);
 
-            string query = $"SELECT * FROM InternationalLicenses WHERE {_PrimaryKeyColumnName} = @InternationalLicenseID";
-
-            SqlCommand command = new SqlCommand(query, connection);
-            command.Parameters.AddWithValue("@InternationalLicenseID", InternationalLicenseID);
-
-            try
+            using (SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString))
             {
-                connection.Open();
-                SqlDataReader reader = command.ExecuteReader();
+                string query = $"SELECT * FROM InternationalLicenses WHERE {_PrimaryKeyColumnName} = @InternationalLicenseID";
 
-                if (reader.Read())
+                using (SqlCommand command = new SqlCommand(query, connection))
                 {
-                    ApplicationID = (int)reader["ApplicationID"];
-                    DriverID = (int)reader["DriverID"];
-                    LocalLicenseID = (int)reader["IssuedUsingLocalLicenseID"];
-                    IssueDate = (DateTime)reader["IssueDate"];
-                    ExpirationDate = (DateTime)reader["ExpirationDate"];
-                    IsActive = (bool)reader["IsActive"];
-                    CreatedByUserID = (int)reader["CreatedByUserID"];
+                    command.Parameters.AddWithValue("@InternationalLicenseID", InternationalLicenseID);
 
-                    IsFound = true;
+                    try
+                    {
+                        connection.Open();
+                        using (SqlDataReader reader = command.ExecuteReader())
+                        {
+
+                            if (reader.Read())
+                            {
+                                ApplicationID = (int)reader["ApplicationID"];
+                                DriverID = (int)reader["DriverID"];
+                                LocalLicenseID = (int)reader["IssuedUsingLocalLicenseID"];
+                                IssueDate = (DateTime)reader["IssueDate"];
+                                ExpirationDate = (DateTime)reader["ExpirationDate"];
+                                IsActive = (bool)reader["IsActive"];
+                                CreatedByUserID = (int)reader["CreatedByUserID"];
+
+                                IsFound = true;
+                            }
+                        }
+                    }
+
+                    catch (Exception ex)
+                    {
+                        EventLog.WriteEntry(clsLogManager.EventLogSourceName, ex.Message, EventLogEntryType.Error);
+                    }
                 }
-                reader.Close();
-            }
-
-            catch { }
-
-            finally
-            {
-                connection.Close();
             }
 
             return IsFound;
@@ -369,43 +381,45 @@ namespace DVLDDataAccessLayer
         {
             DataTable dtFilteredData = null;
 
-            SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString);
-
-            string query = _GetDataFilteringQuery(WantedNumOfRecords, ColumnNameToFilterBy, ref ValueToFilterBy,
-                            ColumnNameToOrderBy, SortDirection, LastBroughtIntLicenseID, NumberOfRowsToOffset, WildChar);
-
-            SqlCommand command = new SqlCommand(query, connection);
-            command.Parameters.AddWithValue("@WantedNumOfRecords", WantedNumOfRecords);
-
-            if(!string.IsNullOrEmpty(ValueToFilterBy))
-            command.Parameters.AddWithValue("@Value", ValueToFilterBy);
-
-            if (WildChar != null)
-                command.Parameters.AddWithValue("@WildChar", WildChar);
-
-            if (NumberOfRowsToOffset != -1 && ColumnNameToOrderBy != _PrimaryKeyViewedColumnName)
-                command.Parameters.AddWithValue("@NumberOfRowsToOffset", NumberOfRowsToOffset);
-
-            try
+            using (SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString))
             {
-                connection.Open();
+                string query = _GetDataFilteringQuery(WantedNumOfRecords, ColumnNameToFilterBy, ref ValueToFilterBy,
+                                ColumnNameToOrderBy, SortDirection, LastBroughtIntLicenseID, NumberOfRowsToOffset, WildChar);
 
-                SqlDataReader reader = command.ExecuteReader();
-
-                if (reader.HasRows)
+                using (SqlCommand command = new SqlCommand(query, connection))
                 {
-                    dtFilteredData = new DataTable();
-                    dtFilteredData.Load(reader);
+                    command.Parameters.AddWithValue("@WantedNumOfRecords", WantedNumOfRecords);
+
+                    if (!string.IsNullOrEmpty(ValueToFilterBy))
+                        command.Parameters.AddWithValue("@Value", ValueToFilterBy);
+
+                    if (WildChar != null)
+                        command.Parameters.AddWithValue("@WildChar", WildChar);
+
+                    if (NumberOfRowsToOffset != -1 && ColumnNameToOrderBy != _PrimaryKeyViewedColumnName)
+                        command.Parameters.AddWithValue("@NumberOfRowsToOffset", NumberOfRowsToOffset);
+
+                    try
+                    {
+                        connection.Open();
+
+                        using (SqlDataReader reader = command.ExecuteReader())
+                        {
+
+                            if (reader.HasRows)
+                            {
+                                dtFilteredData = new DataTable();
+                                dtFilteredData.Load(reader);
+                            }
+
+                        }
+                    }
+
+                    catch (Exception ex)
+                    {
+                        EventLog.WriteEntry(clsLogManager.EventLogSourceName, ex.Message, EventLogEntryType.Error);
+                    }
                 }
-
-                reader.Close();
-            }
-
-            catch { }
-
-            finally
-            {
-                connection.Close();
             }
 
             return dtFilteredData;
@@ -413,128 +427,138 @@ namespace DVLDDataAccessLayer
 
         public static int GetTotalCount()
         {
-            SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString);
-
-            string query = $@"SELECT Count({_PrimaryKeyColumnName}) FROM InternationalLicenses";
-
-            SqlCommand command = new SqlCommand(query, connection);
-
-            try
+            using (SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString))
             {
-                connection.Open();
+                string query = $@"SELECT Count({_PrimaryKeyColumnName}) FROM InternationalLicenses";
 
-                object result = command.ExecuteScalar();
+                using (SqlCommand command = new SqlCommand(query, connection))
+                {
+                    try
+                    {
+                        connection.Open();
 
-                if (result != null)
-                    return Convert.ToInt32(result);
+                        object result = command.ExecuteScalar();
 
+                        if (result != null)
+                            return Convert.ToInt32(result);
+
+                    }
+
+                    catch (Exception ex)
+                    {
+                        EventLog.WriteEntry(clsLogManager.EventLogSourceName, ex.Message, EventLogEntryType.Error);
+                    }
+                }
             }
 
-            catch { }
-
-            finally
-            {
-                connection.Close();
-            }
             return -1;
         }
 
-        public static bool HasDriverActiveInternationalLicense(int LocalLicenseID,ref int InternationalLicenseID)
+        public static bool HasDriverActiveInternationalLicense(int LocalLicenseID, ref int InternationalLicenseID)
         {
             bool IsFound = false;
-            SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString);
 
-            string query = $@"SELECT {_PrimaryKeyColumnName} FROM InternationalLicenses
+            using (SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString))
+            {
+                string query = $@"SELECT {_PrimaryKeyColumnName} FROM InternationalLicenses
                              WHERE IssuedUsingLocalLicenseID = @LocalLicenseID AND IsActive = 1";
 
-            SqlCommand command = new SqlCommand(query, connection);
-            command.Parameters.AddWithValue("@LocalLicenseID", LocalLicenseID);
-
-            try
-            {
-                connection.Open();
-
-                object result = command.ExecuteScalar();
-
-                if (result != null)
+                using (SqlCommand command = new SqlCommand(query, connection))
                 {
-                    InternationalLicenseID = Convert.ToInt32(result);
-                    IsFound = true;
+                    command.Parameters.AddWithValue("@LocalLicenseID", LocalLicenseID);
+
+                    try
+                    {
+                        connection.Open();
+
+                        object result = command.ExecuteScalar();
+
+                        if (result != null)
+                        {
+                            InternationalLicenseID = Convert.ToInt32(result);
+                            IsFound = true;
+                        }
+
+                    }
+
+                    catch (Exception ex)
+                    {
+                        EventLog.WriteEntry(clsLogManager.EventLogSourceName, ex.Message, EventLogEntryType.Error);
+                    }
                 }
-
             }
 
-            catch { }
-
-            finally
-            {
-                connection.Close();
-            }
             return IsFound;
         }
 
         public static bool HasDriverActiveInternationalLicense(int DriverID)
         {
             bool IsFound = false;
-            SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString);
 
-            string query = @"SELECT Found = 1 FROM InternationalLicenses
+            using (SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString))
+            {
+                string query = @"SELECT Found = 1 FROM InternationalLicenses
                              WHERE DriverID = @DriverID AND IsActive = 1";
 
-            SqlCommand command = new SqlCommand(query, connection);
-            command.Parameters.AddWithValue("@DriverID", DriverID);
-
-            try
-            {
-                connection.Open();
-
-                object result = command.ExecuteScalar();
-
-                if (result != null)
+                using (SqlCommand command = new SqlCommand(query, connection))
                 {
-                    IsFound = true;                }
+                    command.Parameters.AddWithValue("@DriverID", DriverID);
 
+                    try
+                    {
+                        connection.Open();
+
+                        object result = command.ExecuteScalar();
+
+                        if (result != null)
+                        {
+                            IsFound = true;
+                        }
+
+                    }
+
+                    catch (Exception ex)
+                    {
+                        EventLog.WriteEntry(clsLogManager.EventLogSourceName, ex.Message, EventLogEntryType.Error);
+                    }
+                }
             }
 
-            catch { }
-
-            finally
-            {
-                connection.Close();
-            }
             return IsFound;
         }
 
         public static int GetActiveInternationalLicenseID(int DriverID)
         {
-            SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString);
-
-            string query = @"SELECT TOP(1) InternationalLicenseID FROM InternationalLicenses
+            using (SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString))
+            {
+                string query = @"SELECT TOP(1) InternationalLicenseID FROM InternationalLicenses
                              WHERE DriverID = @DriverID AND GetDate() BETWEEN IssueDate AND ExpirationDate
                              ORDER BY ExpirationDate DESC";
 
-            SqlCommand command = new SqlCommand(query, connection);
-            command.Parameters.AddWithValue("@DriverID", DriverID);
-
-            try
-            {
-                connection.Open();
-
-                object result = command.ExecuteScalar();
-
-                if (result != null)
+                using (SqlCommand command = new SqlCommand(query, connection))
                 {
-                    return Convert.ToInt32(result);
+                    command.Parameters.AddWithValue("@DriverID", DriverID);
+
+                    try
+                    {
+                        connection.Open();
+
+                        object result = command.ExecuteScalar();
+
+                        if (result != null)
+                        {
+                            return Convert.ToInt32(result);
+                        }
+
+                    }
+
+                    catch (Exception ex)
+                    {
+                        EventLog.WriteEntry(clsLogManager.EventLogSourceName, ex.Message, EventLogEntryType.Error);
+                    }
                 }
-
             }
 
-            catch { }
-
-            finally
-            {
-                connection.Close();
-            }
             return -1;
         }
 
@@ -542,27 +566,28 @@ namespace DVLDDataAccessLayer
         {
             byte AffectedRows = 0;
 
-            SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString);
-
-            string query = @"UPDATE InternationalLicenses SET IssuedUsingLocalLicenseID = @NewLocalLicenseID
+            using (SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString))
+            {
+                string query = @"UPDATE InternationalLicenses SET IssuedUsingLocalLicenseID = @NewLocalLicenseID
                              WHERE DriverID = @DriverID";
 
-            SqlCommand command = new SqlCommand(query, connection);
-            command.Parameters.AddWithValue("@NewLocalLicenseID", NewLocalLicenseID);
-            command.Parameters.AddWithValue("@DriverID", DriverID);
+                using (SqlCommand command = new SqlCommand(query, connection))
+                {
+                    command.Parameters.AddWithValue("@NewLocalLicenseID", NewLocalLicenseID);
+                    command.Parameters.AddWithValue("@DriverID", DriverID);
 
-            try
-            {
-                connection.Open();
+                    try
+                    {
+                        connection.Open();
 
-                AffectedRows = Convert.ToByte(command.ExecuteNonQuery());
-            }
+                        AffectedRows = Convert.ToByte(command.ExecuteNonQuery());
+                    }
 
-            catch { }
-
-            finally
-            {
-                connection.Close();
+                    catch (Exception ex)
+                    {
+                        EventLog.WriteEntry(clsLogManager.EventLogSourceName, ex.Message, EventLogEntryType.Error);
+                    }
+                }
             }
 
             return (AffectedRows > 0);
@@ -570,53 +595,59 @@ namespace DVLDDataAccessLayer
 
         public static int GetLicenseID(int InternationalLicenseAppID)
         {
-            SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString);
-            string query = $"SELECT {_PrimaryKeyColumnName} FROM InternationalLicenses WHERE ApplicationID = @ApplicationID";
-
-            SqlCommand command = new SqlCommand(query, connection);
-            command.Parameters.AddWithValue("@ApplicationID", InternationalLicenseAppID);
-
-            try
+            using (SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString))
             {
-                connection.Open();
-                object result = command.ExecuteScalar();
+                string query = $"SELECT {_PrimaryKeyColumnName} FROM InternationalLicenses WHERE ApplicationID = @ApplicationID";
 
-                if (result != null)
-                    return Convert.ToInt32(result);
+                using (SqlCommand command = new SqlCommand(query, connection))
+                {
+                    command.Parameters.AddWithValue("@ApplicationID", InternationalLicenseAppID);
+
+                    try
+                    {
+                        connection.Open();
+                        object result = command.ExecuteScalar();
+
+                        if (result != null)
+                            return Convert.ToInt32(result);
+                    }
+
+                    catch (Exception ex)
+                    {
+                        EventLog.WriteEntry(clsLogManager.EventLogSourceName, ex.Message, EventLogEntryType.Error);
+                    }
+                }
             }
 
-            catch { }
-
-            finally
-            {
-                connection.Close();
-            }
             return -1;
         }
 
         public static int GetLocalLicenseID(int InternationalLicenseID)
         {
-            SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString);
-            string query = $"SELECT IssuedUsingLocalLicenseID FROM InternationalLicenses WHERE InternationalLicenseID = @InternationalLicenseID";
-
-            SqlCommand command = new SqlCommand(query, connection);
-            command.Parameters.AddWithValue("@ApplicationID", InternationalLicenseID);
-
-            try
+            using (SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString))
             {
-                connection.Open();
-                object result = command.ExecuteScalar();
+                string query = $"SELECT IssuedUsingLocalLicenseID FROM InternationalLicenses WHERE InternationalLicenseID = @InternationalLicenseID";
 
-                if (result != null)
-                    return Convert.ToInt32(result);
+                using (SqlCommand command = new SqlCommand(query, connection))
+                {
+                    command.Parameters.AddWithValue("@ApplicationID", InternationalLicenseID);
+
+                    try
+                    {
+                        connection.Open();
+                        object result = command.ExecuteScalar();
+
+                        if (result != null)
+                            return Convert.ToInt32(result);
+                    }
+
+                    catch (Exception ex)
+                    {
+                        EventLog.WriteEntry(clsLogManager.EventLogSourceName, ex.Message, EventLogEntryType.Error);
+                    }
+                }
             }
 
-            catch { }
-
-            finally
-            {
-                connection.Close();
-            }
             return -1;
         }
 
@@ -662,16 +693,20 @@ namespace DVLDDataAccessLayer
                 WantedNumOfRecords, ColumnNameToOrderBy, SortDirection, ColumnNameToFilterBy, ValueToFilterBy, WildChar);
         }
 
-        public static DataTable GetSortedInfo(int DriverID,byte WantedNumOfRecords, string ColumnNameToOrderBy, string SortDirection)
+        public static DataTable GetSortedInfo(int DriverID, byte WantedNumOfRecords, string ColumnNameToOrderBy, string SortDirection)
         {
-            SqlConnection Connection = new SqlConnection(clsDataAccessSettings.ConnectionString);
-            string query = _GetDataSortingQueryByDriver(ColumnNameToOrderBy, SortDirection);
+            using (SqlConnection Connection = new SqlConnection(clsDataAccessSettings.ConnectionString))
+            {
+                string query = _GetDataSortingQueryByDriver(ColumnNameToOrderBy, SortDirection);
 
-            SqlCommand Command = new SqlCommand(query, Connection);
-            Command.Parameters.AddWithValue("@WantedNumOfRecords", WantedNumOfRecords);
-            Command.Parameters.AddWithValue("@DriverID", DriverID);
+                using (SqlCommand Command = new SqlCommand(query, Connection))
+                {
+                    Command.Parameters.AddWithValue("@WantedNumOfRecords", WantedNumOfRecords);
+                    Command.Parameters.AddWithValue("@DriverID", DriverID);
 
-            return clsSqlQueryBuilder.GetSortedInfoFromYourQueryAndArgs(Connection, Command);
+                    return clsSqlQueryBuilder.GetSortedInfoFromYourQueryAndArgs(Connection, Command);
+                }
+            }
         }
     }
 }

@@ -1,13 +1,8 @@
 ﻿using System;
-using System.ComponentModel;
 using System.Data;
-using System.Data.SqlClient;
 using System.Drawing;
 using System.Linq;
 using System.Runtime.InteropServices;
-using System.Security.Cryptography;
-using System.Text;
-using System.Text.RegularExpressions;
 using System.Windows.Forms;
 
 namespace Utility_Library
@@ -92,6 +87,5 @@ namespace Utility_Library
 
             return guid.ToString();
         }
-
     }
 }

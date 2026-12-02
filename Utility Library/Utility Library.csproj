@@ -48,6 +48,7 @@
     <Compile Include="clsDataGridViewUtilityLib.cs" />
     <Compile Include="clsFileManager.cs" />
     <Compile Include="clsFormat.cs" />
+    <Compile Include="clsLogManager.cs" />
     <Compile Include="clsSqlQueryBuilder.cs" />
     <Compile Include="clsUtility.cs" />
     <Compile Include="clsValidation.cs" />

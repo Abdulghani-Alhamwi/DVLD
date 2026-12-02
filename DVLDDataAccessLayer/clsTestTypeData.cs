@@ -1,6 +1,8 @@
 ﻿using System;
 using System.Data;
 using System.Data.SqlClient;
+using System.Diagnostics;
+using Utility_Library;
 
 namespace DVLDDataAccessLayer
 {
@@ -31,30 +33,33 @@ namespace DVLDDataAccessLayer
         public static DataTable GetTestTypes()
         {
             DataTable dtTestTypes = null;
-            SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString);
-
-            string query = "SELECT * FROM TestTypes_View";
-
-            SqlCommand command = new SqlCommand(query, connection);
-
-            try
+            using (SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString))
             {
-                connection.Open();
-                SqlDataReader reader = command.ExecuteReader();
 
-                if(reader.HasRows)
+                string query = "SELECT * FROM TestTypes_View";
+
+                using (SqlCommand command = new SqlCommand(query, connection))
                 {
-                    dtTestTypes = new DataTable();
-                    dtTestTypes.Load(reader);
+
+                    try
+                    {
+                        connection.Open();
+                        using (SqlDataReader reader = command.ExecuteReader())
+                        {
+
+                            if (reader.HasRows)
+                            {
+                                dtTestTypes = new DataTable();
+                                dtTestTypes.Load(reader);
+                            }
+                        }
+                    }
+
+                    catch (Exception ex)
+                    {
+                        EventLog.WriteEntry(clsLogManager.EventLogSourceName, ex.Message, EventLogEntryType.Error);
+                    }
                 }
-                reader.Close();
-            }
-
-            catch { }
-
-            finally
-            {
-                connection.Close();
             }
 
             return dtTestTypes;
@@ -133,64 +138,67 @@ namespace DVLDDataAccessLayer
         public static bool UpdateTestType(int TestTypeID,string TestTypeTitle,string TestTypeDescription, float TestTypeFees, clsOldTestTypeData OldTestTypeData,bool HasOldDataChangedFully)
         {
             byte AffectedRows = 0;
-            SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString);
 
-            string query = _GetUpdateQuery(TestTypeTitle, TestTypeDescription, TestTypeFees, OldTestTypeData, HasOldDataChangedFully);
-
-            SqlCommand command = new SqlCommand(query, connection);
-
-            command.Parameters.AddWithValue("@TestTypeID", TestTypeID);
-
-            if (OldTestTypeData.TestTypeTitle == null)
-                command.Parameters.AddWithValue("@Title", TestTypeTitle);
-
-            if (OldTestTypeData.TestTypeDescription == null)
-                command.Parameters.AddWithValue("@Description", TestTypeDescription);
-
-            if (OldTestTypeData.TestTypeFees == -1)
-                command.Parameters.AddWithValue("@Fees", TestTypeFees);
-
-            try
+            using (SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString))
             {
-                connection.Open();
-                AffectedRows = Convert.ToByte(command.ExecuteNonQuery());
-            }
 
-            catch { }
+                string query = _GetUpdateQuery(TestTypeTitle, TestTypeDescription, TestTypeFees, OldTestTypeData, HasOldDataChangedFully);
 
-            finally
-            {
-                connection.Close();
+                using (SqlCommand command = new SqlCommand(query, connection))
+                {
+
+                    command.Parameters.AddWithValue("@TestTypeID", TestTypeID);
+
+                    if (OldTestTypeData.TestTypeTitle == null)
+                        command.Parameters.AddWithValue("@Title", TestTypeTitle);
+
+                    if (OldTestTypeData.TestTypeDescription == null)
+                        command.Parameters.AddWithValue("@Description", TestTypeDescription);
+
+                    if (OldTestTypeData.TestTypeFees == -1)
+                        command.Parameters.AddWithValue("@Fees", TestTypeFees);
+
+                    try
+                    {
+                        connection.Open();
+                        AffectedRows = Convert.ToByte(command.ExecuteNonQuery());
+                    }
+
+                    catch (Exception ex)
+                    {
+                        EventLog.WriteEntry(clsLogManager.EventLogSourceName, ex.Message, EventLogEntryType.Error);
+                    }
+                }
             }
 
             return (AffectedRows > 0);
-
         }
 
         public static float GetTestTypeFees(byte TestTypeID)
         {
-            SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString);
-
-            string query = $@"SELECT TestTypeFees FROM TestTypes WHERE {_PrimaryKeyColumnName} = @TestTypeId";
-
-            SqlCommand command = new SqlCommand(query, connection);
-            command.Parameters.AddWithValue("@TestTypeID", TestTypeID);
-
-            try
+            using (SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString))
             {
-                connection.Open();
+                string query = $@"SELECT TestTypeFees FROM TestTypes WHERE {_PrimaryKeyColumnName} = @TestTypeId";
 
-                object result = command.ExecuteScalar();
+                using (SqlCommand command = new SqlCommand(query, connection))
+                {
+                    command.Parameters.AddWithValue("@TestTypeID", TestTypeID);
 
-                if (result != null)
-                    return Convert.ToSingle(result);
-            }
+                    try
+                    {
+                        connection.Open();
 
-            catch { }
+                        object result = command.ExecuteScalar();
 
-            finally
-            {
-                connection.Close();
+                        if (result != null)
+                            return Convert.ToSingle(result);
+                    }
+
+                    catch (Exception ex)
+                    {
+                        EventLog.WriteEntry(clsLogManager.EventLogSourceName, ex.Message, EventLogEntryType.Error);
+                    }
+                }
             }
 
             return -1;

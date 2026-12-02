@@ -1,5 +1,7 @@
 ﻿using System;
 using System.Data.SqlClient;
+using System.Diagnostics;
+using Utility_Library;
 
 namespace DVLDDataAccessLayer
 {
@@ -7,28 +9,30 @@ namespace DVLDDataAccessLayer
     {
         public static byte GetInternationalLicenseValidityLength()
         {
-            SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString);
-
-            string query = "SELECT InternationalLicenseValidityLength FROM Settings";
-
-            SqlCommand command = new SqlCommand(query, connection);
-
-            try
+            using (SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString))
             {
-                connection.Open();
+                string query = "SELECT InternationalLicenseValidityLength FROM Settings";
 
-                object result = command.ExecuteScalar();
+                using (SqlCommand command = new SqlCommand(query, connection))
+                {
 
-                if (result != null)
-                    return Convert.ToByte(result);
+                    try
+                    {
+                        connection.Open();
+
+                        object result = command.ExecuteScalar();
+
+                        if (result != null)
+                            return Convert.ToByte(result);
+                    }
+
+                    catch (Exception ex)
+                    {
+                        EventLog.WriteEntry(clsLogManager.EventLogSourceName, ex.Message, EventLogEntryType.Error);
+                    }
+                }
             }
-
-            catch { }
-
-            finally
-            {
-                connection.Close();
-            }
+       
             return 0;
         }
     }

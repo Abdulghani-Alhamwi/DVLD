@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Data;
 using System.Data.SqlClient;
+using System.Diagnostics;
 using Utility_Library;
 
 namespace DVLDDataAccessLayer
@@ -71,33 +72,34 @@ namespace DVLDDataAccessLayer
                 query = _GetQueryForOffsetPagination(NumberOfRowsToOffset, ColumnNameToOrderBy, SortDirection);
             }
 
-            SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString);
-
-            SqlCommand command = new SqlCommand(query, connection);
-            command.Parameters.AddWithValue("@WantedNumOfRecords", WantedNumOfRecords);
-
-            if (NumberOfRowsToOffset != -1 && ColumnNameToOrderBy != _PrimaryKeyViewedColumnName)
-                command.Parameters.AddWithValue("@NumberOfRowsToOffset", NumberOfRowsToOffset);
-
-            try
+            using (SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString))
             {
-                connection.Open();
-                SqlDataReader reader = command.ExecuteReader();
-
-                if (reader.HasRows)
+                using (SqlCommand command = new SqlCommand(query, connection))
                 {
-                    dtPeople = new DataTable();
-                    dtPeople.Load(reader);
+                    command.Parameters.AddWithValue("@WantedNumOfRecords", WantedNumOfRecords);
+
+                    if (NumberOfRowsToOffset != -1 && ColumnNameToOrderBy != _PrimaryKeyViewedColumnName)
+                        command.Parameters.AddWithValue("@NumberOfRowsToOffset", NumberOfRowsToOffset);
+
+                    try
+                    {
+                        connection.Open();
+                        using (SqlDataReader reader = command.ExecuteReader())
+                        {
+                            if (reader.HasRows)
+                            {
+                                dtPeople = new DataTable();
+                                dtPeople.Load(reader);
+                            }
+
+                        }
+                    }
+
+                    catch (Exception ex)
+                    {
+                        EventLog.WriteEntry(clsLogManager.EventLogSourceName, ex.Message, EventLogEntryType.Error);
+                    }
                 }
-
-                reader.Close();
-            }
-
-            catch { }
-
-            finally
-            {
-                connection.Close();
             }
 
             return dtPeople;
@@ -143,29 +145,33 @@ namespace DVLDDataAccessLayer
 
         public static DataTable GetColumnsNamesForView()
         {
-            SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString);
-            string query = _QueryWithoutPagination;
-
-            SqlCommand command = new SqlCommand(query, connection);
-            command.Parameters.AddWithValue("@WantedNumOfRecords", 0);
-
-            try
+            using (SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString))
             {
-                connection.Open();
-                SqlDataReader reader = command.ExecuteReader();
+                string query = _QueryWithoutPagination;
 
-                DataTable dtPeople = new DataTable();
-                dtPeople.Load(reader);
-                reader.Close();
+                using (SqlCommand command = new SqlCommand(query, connection))
+                {
+                    command.Parameters.AddWithValue("@WantedNumOfRecords", 0);
 
-                return dtPeople;
-            }
+                    try
+                    {
+                        connection.Open();
+                        using (SqlDataReader reader = command.ExecuteReader())
+                        {
 
-            catch { }
+                            DataTable dtPeople = new DataTable();
+                            dtPeople.Load(reader);
+                            reader.Close();
 
-            finally
-            {
-                connection.Close();
+                            return dtPeople;
+                        }
+                    }
+
+                    catch (Exception ex)
+                    {
+                        EventLog.WriteEntry(clsLogManager.EventLogSourceName, ex.Message, EventLogEntryType.Error);
+                    }
+                }
             }
 
             return null;
@@ -174,55 +180,57 @@ namespace DVLDDataAccessLayer
         public static int AddNewPerson(string NationalNo, string FirstName,
                        string SecondName, string ThirdName, string LastName, DateTime DateOfBirth, byte? Gendor, string Address, string Phone, string Email, int NationalityCountryID, string ImagePath)
         {
-            SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString);
-
-            string query = @"INSERT INTO People VALUES (@NationalNo, @FirstName, @SecondName, @ThirdName,
+            using (SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString))
+            {
+                string query = @"INSERT INTO People VALUES (@NationalNo, @FirstName, @SecondName, @ThirdName,
                              @LastName, @DateOfBirth, @Gendor, @Address, @Phone, @Email, @NationalityCountryID, @ImagePath);
                              SELECT SCOPE_IDENTITY()";
 
-            SqlCommand command = new SqlCommand(query, connection);
-            command.Parameters.AddWithValue("@NationalNo", NationalNo);
-            command.Parameters.AddWithValue("@FirstName", FirstName);
-            command.Parameters.AddWithValue("@SecondName", SecondName);
+                using (SqlCommand command = new SqlCommand(query, connection))
+                {
+                    command.Parameters.AddWithValue("@NationalNo", NationalNo);
+                    command.Parameters.AddWithValue("@FirstName", FirstName);
+                    command.Parameters.AddWithValue("@SecondName", SecondName);
 
-            if (!String.IsNullOrEmpty(ThirdName))
-                command.Parameters.AddWithValue("@ThirdName", ThirdName);
-            else
-                command.Parameters.AddWithValue("@ThirdName", DBNull.Value);
+                    if (!String.IsNullOrEmpty(ThirdName))
+                        command.Parameters.AddWithValue("@ThirdName", ThirdName);
+                    else
+                        command.Parameters.AddWithValue("@ThirdName", DBNull.Value);
 
-            command.Parameters.AddWithValue("@LastName", LastName);
-            command.Parameters.AddWithValue("@DateOfBirth", DateOfBirth);
-            command.Parameters.AddWithValue("@Gendor", Gendor);
-            command.Parameters.AddWithValue("@Address", Address);
-            command.Parameters.AddWithValue("@Phone", Phone);
+                    command.Parameters.AddWithValue("@LastName", LastName);
+                    command.Parameters.AddWithValue("@DateOfBirth", DateOfBirth);
+                    command.Parameters.AddWithValue("@Gendor", Gendor);
+                    command.Parameters.AddWithValue("@Address", Address);
+                    command.Parameters.AddWithValue("@Phone", Phone);
 
-            if (!String.IsNullOrEmpty(Email))
-                command.Parameters.AddWithValue("@Email", Email);
-            else
-                command.Parameters.AddWithValue("@Email", DBNull.Value);
+                    if (!String.IsNullOrEmpty(Email))
+                        command.Parameters.AddWithValue("@Email", Email);
+                    else
+                        command.Parameters.AddWithValue("@Email", DBNull.Value);
 
-            command.Parameters.AddWithValue("@NationalityCountryID", NationalityCountryID);
-            
-            if (!String.IsNullOrEmpty(ImagePath))
-                command.Parameters.AddWithValue("@ImagePath", ImagePath);
-            else
-                command.Parameters.AddWithValue("@ImagePath", DBNull.Value);
+                    command.Parameters.AddWithValue("@NationalityCountryID", NationalityCountryID);
 
-            try
-            {
-                connection.Open();
-                object result = command.ExecuteScalar();
+                    if (!String.IsNullOrEmpty(ImagePath))
+                        command.Parameters.AddWithValue("@ImagePath", ImagePath);
+                    else
+                        command.Parameters.AddWithValue("@ImagePath", DBNull.Value);
 
-                if (result != null)
-                    return Convert.ToInt32(result);
+                    try
+                    {
+                        connection.Open();
+                        object result = command.ExecuteScalar();
+
+                        if (result != null)
+                            return Convert.ToInt32(result);
+                    }
+
+                    catch (Exception ex)
+                    {
+                        EventLog.WriteEntry(clsLogManager.EventLogSourceName, ex.Message, EventLogEntryType.Error);
+                    }
+                }
             }
 
-            catch { }
-
-            finally
-            {
-                connection.Close();
-            }
             return -1;
         }
 
@@ -590,77 +598,80 @@ namespace DVLDDataAccessLayer
             , DateTime DateOfBirth, byte? Gendor, string Address, string Phone, string Email, int NationalityCountryID, string ImagePath,clsOldPersonData OldPersonDate,bool HasOldDataChangedFully)
         {
             byte AffectedRows = 0;
-            SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString);
-
-            string query = _GetUpdateQuery(NationalNo,FirstName,SecondName,ThirdName,LastName,DateOfBirth,Gendor,
-                Address,Phone,Email,NationalityCountryID,ImagePath,OldPersonDate,HasOldDataChangedFully);
-
-            SqlCommand command = new SqlCommand(query, connection);
-            command.Parameters.AddWithValue("@PersonID", PersonID);
-
-            if (OldPersonDate.NationalNo == null)
-            command.Parameters.AddWithValue("@NationalNo", NationalNo);
-
-            if (OldPersonDate.FirstName == null)
-                command.Parameters.AddWithValue("@FirstName", FirstName);
-
-            if (OldPersonDate.SecondName == null)
-                command.Parameters.AddWithValue("@SecondName", SecondName);
-
-            if (OldPersonDate.ThirdName == null)
+            using (SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString))
             {
-                if (!String.IsNullOrEmpty(ThirdName))
-                    command.Parameters.AddWithValue("@ThirdName", ThirdName);
-                else
-                    command.Parameters.AddWithValue("@ThirdName", DBNull.Value);
+
+                string query = _GetUpdateQuery(NationalNo, FirstName, SecondName, ThirdName, LastName, DateOfBirth, Gendor,
+                    Address, Phone, Email, NationalityCountryID, ImagePath, OldPersonDate, HasOldDataChangedFully);
+
+                using (SqlCommand command = new SqlCommand(query, connection))
+                {
+                    command.Parameters.AddWithValue("@PersonID", PersonID);
+
+                    if (OldPersonDate.NationalNo == null)
+                        command.Parameters.AddWithValue("@NationalNo", NationalNo);
+
+                    if (OldPersonDate.FirstName == null)
+                        command.Parameters.AddWithValue("@FirstName", FirstName);
+
+                    if (OldPersonDate.SecondName == null)
+                        command.Parameters.AddWithValue("@SecondName", SecondName);
+
+                    if (OldPersonDate.ThirdName == null)
+                    {
+                        if (!String.IsNullOrEmpty(ThirdName))
+                            command.Parameters.AddWithValue("@ThirdName", ThirdName);
+                        else
+                            command.Parameters.AddWithValue("@ThirdName", DBNull.Value);
+                    }
+
+                    if (OldPersonDate.LastName == null)
+                        command.Parameters.AddWithValue("@LastName", LastName);
+
+                    if (OldPersonDate.DateOfBirth == null)
+                        command.Parameters.AddWithValue("@DateOfBirth", DateOfBirth);
+
+                    if (OldPersonDate.Gendor == null)
+                        command.Parameters.AddWithValue("@Gendor", Gendor);
+
+                    if (OldPersonDate.Address == null)
+                        command.Parameters.AddWithValue("@Address", Address);
+
+                    if (OldPersonDate.Phone == null)
+                        command.Parameters.AddWithValue("@Phone", Phone);
+
+                    if (OldPersonDate.Email == null)
+                    {
+                        if (!String.IsNullOrEmpty(Email))
+                            command.Parameters.AddWithValue("@Email", Email);
+                        else
+                            command.Parameters.AddWithValue("@Email", DBNull.Value);
+                    }
+
+                    if (OldPersonDate.NationalityCountryID == -1)
+                        command.Parameters.AddWithValue("@NationalityCountryID", NationalityCountryID);
+
+                    if (OldPersonDate.ImagePath == null)
+                    {
+                        if (!String.IsNullOrEmpty(ImagePath))
+                            command.Parameters.AddWithValue("@ImagePath", ImagePath);
+                        else
+                            command.Parameters.AddWithValue("@ImagePath", DBNull.Value);
+                    }
+
+                    try
+                    {
+                        connection.Open();
+                        AffectedRows = Convert.ToByte(command.ExecuteNonQuery());
+                    }
+
+                    catch (Exception ex)
+                    {
+                        EventLog.WriteEntry(clsLogManager.EventLogSourceName, ex.Message, EventLogEntryType.Error);
+                    }
+                }
             }
 
-            if (OldPersonDate.LastName == null)
-                command.Parameters.AddWithValue("@LastName", LastName);
-
-            if (OldPersonDate.DateOfBirth == null)
-                command.Parameters.AddWithValue("@DateOfBirth", DateOfBirth);
-
-            if (OldPersonDate.Gendor == null)
-                command.Parameters.AddWithValue("@Gendor", Gendor);
-
-            if (OldPersonDate.Address == null)
-                command.Parameters.AddWithValue("@Address", Address);
-
-            if (OldPersonDate.Phone == null)
-                command.Parameters.AddWithValue("@Phone", Phone);
-
-            if (OldPersonDate.Email == null)
-            {
-                if (!String.IsNullOrEmpty(Email))
-                    command.Parameters.AddWithValue("@Email", Email);
-                else
-                    command.Parameters.AddWithValue("@Email", DBNull.Value);
-            }
-
-            if (OldPersonDate.NationalityCountryID == -1)
-                command.Parameters.AddWithValue("@NationalityCountryID", NationalityCountryID);
-
-            if (OldPersonDate.ImagePath == null)
-            {
-                if (!String.IsNullOrEmpty(ImagePath))
-                    command.Parameters.AddWithValue("@ImagePath", ImagePath);
-                else
-                    command.Parameters.AddWithValue("@ImagePath", DBNull.Value);
-            }
-
-            try
-            {
-                connection.Open();
-                AffectedRows = Convert.ToByte(command.ExecuteNonQuery());
-            }
-
-            catch { }
-
-            finally
-            {
-                connection.Close();
-            }
             return (AffectedRows > 0);
         }
 
@@ -668,54 +679,58 @@ namespace DVLDDataAccessLayer
         {
             byte AffectedRows = 0;
 
-            SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString);
-            string query = $@"DELETE FROM People WHERE {_PrimaryKeyColumnName} = @PersonID";
-
-            SqlCommand command = new SqlCommand(query, connection);
-            command.Parameters.AddWithValue("@PersonID", PersonID);
-
-            try
+            using (SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString))
             {
-                connection.Open();
-                AffectedRows = Convert.ToByte(command.ExecuteNonQuery());
+                string query = $@"DELETE FROM People WHERE {_PrimaryKeyColumnName} = @PersonID";
+
+                using (SqlCommand command = new SqlCommand(query, connection))
+                {
+                    command.Parameters.AddWithValue("@PersonID", PersonID);
+
+                    try
+                    {
+                        connection.Open();
+                        AffectedRows = Convert.ToByte(command.ExecuteNonQuery());
+                    }
+
+                    catch (Exception ex)
+                    {
+                        EventLog.WriteEntry(clsLogManager.EventLogSourceName, ex.Message, EventLogEntryType.Error);
+                    }
+                }
             }
 
-            catch { }
-
-            finally
-            {
-                connection.Close();
-            }
             return (AffectedRows > 0);
         }
 
         public static bool SearchForNationalNo(string NationalNo)
         {
-            SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString);
-
-            string query = @"SELECT Found = 1 FROM People WHERE NationalNo = @NationalNo";
-
-            SqlCommand command = new SqlCommand(query, connection);
-            command.Parameters.AddWithValue("@NationalNo", NationalNo);
-
-            try
+            using (SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString))
             {
-                connection.Open();
 
-                object result = command.ExecuteScalar();
+                string query = @"SELECT Found = 1 FROM People WHERE NationalNo = @NationalNo";
 
-                if(result != null)
+                using (SqlCommand command = new SqlCommand(query, connection))
                 {
-                    return true;
-                }
-            }
-            catch
-            {
+                    command.Parameters.AddWithValue("@NationalNo", NationalNo);
 
-            }
-            finally
-            {
-                connection.Close();
+                    try
+                    {
+                        connection.Open();
+
+                        object result = command.ExecuteScalar();
+
+                        if (result != null)
+                        {
+                            return true;
+                        }
+                    }
+
+                    catch (Exception ex)
+                    {
+                        EventLog.WriteEntry(clsLogManager.EventLogSourceName, ex.Message, EventLogEntryType.Error);
+                    }
+                }
             }
 
             return false;
@@ -725,57 +740,61 @@ namespace DVLDDataAccessLayer
                        ref string SecondName,ref string ThirdName,ref string LastName,ref DateTime DateOfBirth,ref byte Gendor,ref string Address,ref string Phone,ref string Email,ref byte NationalityCountryID,ref string ImagePath)
         {
             bool IsFound = false;
-            SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString);
+            using (SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString))
+            {
 
-            string query = $@"SELECT NationalNo,FirstName, SecondName,ThirdName, LastName, Gendor, DateOfBirth,
+                string query = $@"SELECT NationalNo,FirstName, SecondName,ThirdName, LastName, Gendor, DateOfBirth,
                              Address, Phone, Email , NationalityCountryID ,ImagePath FROM People
                              WHERE {_PrimaryKeyColumnName} = @PersonID";
 
-            SqlCommand command = new SqlCommand(query, connection);
-            command.Parameters.AddWithValue("@PersonID",PersonID);
-
-            try
-            {
-                connection.Open();
-
-                SqlDataReader reader = command.ExecuteReader();
-
-                if(reader.Read())
+                using (SqlCommand command = new SqlCommand(query, connection))
                 {
-                    NationalNo =(string) reader["NationalNo"];
-                    FirstName = (string) reader["FirstName"];
-                    SecondName = (string) reader["SecondName"];
+                    command.Parameters.AddWithValue("@PersonID", PersonID);
 
-                    if (reader["ThirdName"] != DBNull.Value)
-                        ThirdName = (string)reader["ThirdName"];
+                    try
+                    {
+                        connection.Open();
 
-                    LastName = (string)reader["LastName"];
-                    DateOfBirth = (DateTime) reader["DateOfBirth"];
-                    Gendor = (byte) reader["Gendor"];
-                    Address = (string) reader["Address"];
-                    Phone = (string) reader["Phone"];
+                        using (SqlDataReader reader = command.ExecuteReader())
+                        {
 
-                    if (reader["Email"] != DBNull.Value)
-                        Email = (string)reader["Email"];
+                            if (reader.Read())
+                            {
+                                NationalNo = (string)reader["NationalNo"];
+                                FirstName = (string)reader["FirstName"];
+                                SecondName = (string)reader["SecondName"];
 
-                        NationalityCountryID = Convert.ToByte(reader["NationalityCountryID"]);
+                                if (reader["ThirdName"] != DBNull.Value)
+                                    ThirdName = (string)reader["ThirdName"];
 
-                    if (reader["ImagePath"] != DBNull.Value)
-                        ImagePath = (string)reader["ImagePath"];
-                    else
-                        ImagePath = null;
+                                LastName = (string)reader["LastName"];
+                                DateOfBirth = (DateTime)reader["DateOfBirth"];
+                                Gendor = (byte)reader["Gendor"];
+                                Address = (string)reader["Address"];
+                                Phone = (string)reader["Phone"];
 
-                    IsFound = true;
+                                if (reader["Email"] != DBNull.Value)
+                                    Email = (string)reader["Email"];
+
+                                NationalityCountryID = Convert.ToByte(reader["NationalityCountryID"]);
+
+                                if (reader["ImagePath"] != DBNull.Value)
+                                    ImagePath = (string)reader["ImagePath"];
+                                else
+                                    ImagePath = null;
+
+                                IsFound = true;
+                            }
+                        }
+                    }
+
+                    catch (Exception ex)
+                    {
+                        EventLog.WriteEntry(clsLogManager.EventLogSourceName, ex.Message, EventLogEntryType.Error);
+                    }
                 }
-                reader.Close();
             }
 
-            catch { }
-
-            finally
-            {
-                connection.Close();
-            }
             return IsFound;
         }
 
@@ -783,83 +802,88 @@ namespace DVLDDataAccessLayer
                       ref string SecondName, ref string ThirdName, ref string LastName, ref DateTime DateOfBirth, ref byte Gendor, ref string Address, ref string Phone, ref string Email, ref byte NationalityCountryID, ref string ImagePath)
         {
             bool IsFound = false;
-            SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString);
 
-            string query = $@"SELECT {_PrimaryKeyColumnName},FirstName,SecondName,ThirdName,LastName,Gendor,DateOfBirth,
+            using (SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString))
+            {
+                string query = $@"SELECT {_PrimaryKeyColumnName},FirstName,SecondName,ThirdName,LastName,Gendor,DateOfBirth,
                              Address,Phone,Email,NationalityCountryID,ImagePath FROM People
                              WHERE NationalNo = @NationalNo";
 
-            SqlCommand command = new SqlCommand(query, connection);
-            command.Parameters.AddWithValue("@NationalNo", NationalNo);
-
-            try
-            {
-                connection.Open();
-
-                SqlDataReader reader = command.ExecuteReader();
-
-                if (reader.Read())
+                using (SqlCommand command = new SqlCommand(query, connection))
                 {
-                    PersonID = (int)reader["PersonID"];
-                    FirstName = (string)reader["FirstName"];
-                    SecondName = (string)reader["SecondName"];
+                    command.Parameters.AddWithValue("@NationalNo", NationalNo);
 
-                    if (reader["ThirdName"] != DBNull.Value)
-                        ThirdName = (string)reader["ThirdName"];
+                    try
+                    {
+                        connection.Open();
 
-                    LastName = (string)reader["LastName"];
-                    DateOfBirth = (DateTime)reader["DateOfBirth"];
-                    Gendor = (byte)reader["Gendor"];
-                    Address = (string)reader["Address"];
-                    Phone = (string)reader["Phone"];
+                        using (SqlDataReader reader = command.ExecuteReader())
+                        {
 
-                    if (reader["Email"] != DBNull.Value)
-                        Email = (string)reader["Email"];
+                            if (reader.Read())
+                            {
+                                PersonID = (int)reader["PersonID"];
+                                FirstName = (string)reader["FirstName"];
+                                SecondName = (string)reader["SecondName"];
 
-                    NationalityCountryID = Convert.ToByte(reader["NationalityCountryID"]);
+                                if (reader["ThirdName"] != DBNull.Value)
+                                    ThirdName = (string)reader["ThirdName"];
 
-                    if (reader["ImagePath"] != DBNull.Value)
-                        ImagePath = (string)reader["ImagePath"];
+                                LastName = (string)reader["LastName"];
+                                DateOfBirth = (DateTime)reader["DateOfBirth"];
+                                Gendor = (byte)reader["Gendor"];
+                                Address = (string)reader["Address"];
+                                Phone = (string)reader["Phone"];
 
-                    IsFound = true;
+                                if (reader["Email"] != DBNull.Value)
+                                    Email = (string)reader["Email"];
+
+                                NationalityCountryID = Convert.ToByte(reader["NationalityCountryID"]);
+
+                                if (reader["ImagePath"] != DBNull.Value)
+                                    ImagePath = (string)reader["ImagePath"];
+
+                                IsFound = true;
+                            }
+                        }
+                    }
+
+                    catch (Exception ex)
+                    {
+                        EventLog.WriteEntry(clsLogManager.EventLogSourceName, ex.Message, EventLogEntryType.Error);
+                    }
                 }
-                reader.Close();
             }
 
-            catch { }
-
-            finally
-            {
-                connection.Close();
-            }
             return IsFound;
         }
 
         public static int GetTotalPeopleCount()
         {
-            SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString);
-
-            string query = $@"SELECT Count({_PrimaryKeyColumnName}) FROM People";
-
-            SqlCommand command = new SqlCommand(query, connection);
-
-            try
+            using (SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString))
             {
-                connection.Open();
+                string query = $@"SELECT Count({_PrimaryKeyColumnName}) FROM People";
 
-                object result = command.ExecuteScalar();
+                using (SqlCommand command = new SqlCommand(query, connection))
+                {
+                    try
+                    {
+                        connection.Open();
 
-                if (result != null)
-                    return Convert.ToInt32(result);
-             
+                        object result = command.ExecuteScalar();
+
+                        if (result != null)
+                            return Convert.ToInt32(result);
+
+                    }
+
+                    catch (Exception ex)
+                    {
+                        EventLog.WriteEntry(clsLogManager.EventLogSourceName, ex.Message, EventLogEntryType.Error);
+                    }
+                }
             }
 
-            catch { }
-
-            finally
-            {
-                connection.Close();
-            }
             return -1;
         }
 
@@ -910,129 +934,135 @@ namespace DVLDDataAccessLayer
         {
             DataTable dtFilteredData = null;
 
-            SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString);
-
-            string query = _GetDataFilteringQuery(WantedNumOfRecords,ColumnNameToFilter,ref ValueToFilterBy,
-                            ColumnNameToOrderBy,SortDirection, LastBroughtPersonID,NumberOfRowsToOffset, WildChar);
-
-            SqlCommand command = new SqlCommand(query, connection);
-             command.Parameters.AddWithValue("@WantedNumOfRecords", WantedNumOfRecords);
-
-            if (!string.IsNullOrEmpty(ValueToFilterBy))
-                command.Parameters.AddWithValue("@Value", ValueToFilterBy);
-
-                if(WildChar != null)
-                command.Parameters.AddWithValue("@WildChar", WildChar);
-
-            if (NumberOfRowsToOffset != -1 && ColumnNameToOrderBy != _PrimaryKeyViewedColumnName)
-                command.Parameters.AddWithValue("@NumberOfRowsToOffset", NumberOfRowsToOffset);
-
-            try
+            using (SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString))
             {
-                connection.Open();
-                SqlDataReader reader = command.ExecuteReader();
+                string query = _GetDataFilteringQuery(WantedNumOfRecords, ColumnNameToFilter, ref ValueToFilterBy,
+                                ColumnNameToOrderBy, SortDirection, LastBroughtPersonID, NumberOfRowsToOffset, WildChar);
 
-                if (reader.HasRows)
+                using (SqlCommand command = new SqlCommand(query, connection))
                 {
-                    dtFilteredData = new DataTable();
-                    dtFilteredData.Load(reader);
+                    command.Parameters.AddWithValue("@WantedNumOfRecords", WantedNumOfRecords);
+
+                    if (!string.IsNullOrEmpty(ValueToFilterBy))
+                        command.Parameters.AddWithValue("@Value", ValueToFilterBy);
+
+                    if (WildChar != null)
+                        command.Parameters.AddWithValue("@WildChar", WildChar);
+
+                    if (NumberOfRowsToOffset != -1 && ColumnNameToOrderBy != _PrimaryKeyViewedColumnName)
+                        command.Parameters.AddWithValue("@NumberOfRowsToOffset", NumberOfRowsToOffset);
+
+                    try
+                    {
+                        connection.Open();
+                        using (SqlDataReader reader = command.ExecuteReader())
+                        {
+                            if (reader.HasRows)
+                            {
+                                dtFilteredData = new DataTable();
+                                dtFilteredData.Load(reader);
+                            }
+                        }
+                    }
+
+                    catch (Exception ex)
+                    {
+                        EventLog.WriteEntry(clsLogManager.EventLogSourceName, ex.Message, EventLogEntryType.Error);
+                    }
                 }
-
-                reader.Close();
             }
 
-            catch { }
-
-            finally
-            {
-                connection.Close();
-            }
-                
-                return dtFilteredData;
+            return dtFilteredData;
         }
 
         public static string GetPersonFullName(int PersonID)
         {
-            SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString);
-
-            string query = $@"SELECT FirstName + ' ' + SecondName + ' ' + CASE WHEN ThirdName IS NULL THEN LastName ELSE ThirdName + ' ' + LastName END
+            using (SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString))
+            {
+                string query = $@"SELECT FirstName + ' ' + SecondName + ' ' + CASE WHEN ThirdName IS NULL THEN LastName ELSE ThirdName + ' ' + LastName END
                              FROM People WHERE {_PrimaryKeyColumnName} = @PersonID";
 
-            SqlCommand command = new SqlCommand(query, connection);
-            command.Parameters.AddWithValue("@PersonID", PersonID);
+                using (SqlCommand command = new SqlCommand(query, connection))
+                {
+                    command.Parameters.AddWithValue("@PersonID", PersonID);
 
-            try
-            {
-                connection.Open();
-                object result = command.ExecuteScalar();
+                    try
+                    {
+                        connection.Open();
+                        object result = command.ExecuteScalar();
 
-                if (result != null)
-                    return result.ToString();
-            }
+                        if (result != null)
+                            return result.ToString();
+                    }
 
-            catch { }
-
-            finally
-            {
-                connection.Close();
-            }
+                    catch (Exception ex)
+                    {
+                        EventLog.WriteEntry(clsLogManager.EventLogSourceName, ex.Message, EventLogEntryType.Error);
+                    }
+                }
+            } 
 
             return null;
         }
 
         public static string GetNationalNumber(int PersonID)
         {
-            SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString);
-
-            string query = $"SELECT NationalNo FROM People WHERE {_PrimaryKeyColumnName} = @PersonID";
-
-            SqlCommand command = new SqlCommand(query, connection);
-            command.Parameters.AddWithValue("@PersonID", PersonID);
-
-            try
+            using (SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString))
             {
-                connection.Open();
+                string query = $"SELECT NationalNo FROM People WHERE {_PrimaryKeyColumnName} = @PersonID";
 
-                object result = command.ExecuteScalar();
+                using (SqlCommand command = new SqlCommand(query, connection))
+                {
+                    command.Parameters.AddWithValue("@PersonID", PersonID);
 
-                if (result != null)
-                    return result.ToString();
+                    try
+                    {
+                        connection.Open();
+
+                        object result = command.ExecuteScalar();
+
+                        if (result != null)
+                            return result.ToString();
+                    }
+
+                    catch (Exception ex)
+                    {
+                        EventLog.WriteEntry(clsLogManager.EventLogSourceName, ex.Message, EventLogEntryType.Error);
+                    }
+                }
             }
 
-            catch { }
-
-            finally
-            {
-                connection.Close();
-            }
             return null;
         }
 
         public static int GetPersonID(string NationalNo)
         {
-            SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString);
-
-            string query = $"SELECT {_PrimaryKeyColumnName} FROM People WHERE NationalNo = @NationalNo";
-
-            SqlCommand command = new SqlCommand(query, connection);
-            command.Parameters.AddWithValue("@NationalNo", NationalNo);
-
-            try
+            using (SqlConnection connection = new SqlConnection(clsDataAccessSettings.ConnectionString))
             {
-                connection.Open();
 
-                object result = command.ExecuteScalar();
+                string query = $"SELECT {_PrimaryKeyColumnName} FROM People WHERE NationalNo = @NationalNo";
 
-                if (result != null)
-                    return Convert.ToInt32(result);
+                using (SqlCommand command = new SqlCommand(query, connection))
+                {
+                    command.Parameters.AddWithValue("@NationalNo", NationalNo);
+
+                    try
+                    {
+                        connection.Open();
+
+                        object result = command.ExecuteScalar();
+
+                        if (result != null)
+                            return Convert.ToInt32(result);
+                    }
+
+                    catch (Exception ex)
+                    {
+                        EventLog.WriteEntry(clsLogManager.EventLogSourceName, ex.Message, EventLogEntryType.Error);
+                    }
+                }
             }
 
-            catch { }
-
-            finally
-            {
-                connection.Close();
-            }
             return -1;
         }
 

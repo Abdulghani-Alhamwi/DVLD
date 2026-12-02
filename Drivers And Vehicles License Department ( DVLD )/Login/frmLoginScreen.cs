@@ -1,39 +1,28 @@
 ﻿using System;
-using System.IO;
-using System.Text.RegularExpressions;
 using System.Windows.Forms;
 using DVLDBusinessLayer;
 using Utility_Library;
+using Microsoft.Win32;
 
 namespace DVLDPresentationLayer
 {
     public partial class frmLoginScreen : Form
     {
-        private static string _SavedInfoDirectoryPath = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData) + "\\DVLD";
-        private static string _SavedInfoFilePath = _SavedInfoDirectoryPath + "\\" + "LoginInfo.txt";
+        private static readonly string _RegistryEntrySubKey = "DVLD";
+        private static readonly string _UsernameRegistryValueName = "Username";
+        private static readonly string _UsernameIVRegistryValueName = "Username IV";
+        private static readonly string _PasswordRegistryValueName = "Password";
+
+        private string _SavedUsername;
+        private string _SavedUsernameIV;
+        private string _SavedPassword;
+
         private bool _HasSavedInfo = false;
         string _OldUserName;
-
-        internal struct stSavedUserInfo
-        {
-            internal static string Username = "";
-            internal static string UsernameIV = "";
-            internal static string Password = "";
-        }
 
         public frmLoginScreen()
         {
             InitializeComponent();
-
-            if (File.Exists(_SavedInfoFilePath))
-            {
-                _LoadLoginDataFromFile(_SavedInfoFilePath);
-                txtUserName.Text = clsCryptography.DecryptString(clsGlobalSettings.EncryptionKey,stSavedUserInfo.Username, stSavedUserInfo.UsernameIV);
-                txtPassword.Text = stSavedUserInfo.Password;
-                _OldUserName = txtUserName.Text;
-                chbRememberMe.Checked = true;
-                _HasSavedInfo = true;
-            }
         }
 
         private void btnClose_Click(object sender, EventArgs e)
@@ -63,84 +52,74 @@ namespace DVLDPresentationLayer
             return true;
         }
 
-        private bool _ValidateLoginPassword(string UserPassword,string EnteredPassword, byte[] Salt)
+        private bool _ValidateLoginPassword(string UserPassword, string InsertedPassword, byte[] Salt)
         {
-            if (File.Exists(_SavedInfoFilePath))
-                if (EnteredPassword == UserPassword)
+            if (_SavedUsername != null)
+                if (InsertedPassword == UserPassword)
                     return true;
-            
-            return (clsCryptography.HashWithSaltPassword(EnteredPassword, ref Salt) == UserPassword);
+
+            return (clsCryptography.HashWithSaltPassword(InsertedPassword, ref Salt) == UserPassword);
         }
 
-        private void _SaveLoginDataToFile(string DirectoryPath, string FilePath, string Username,string UsernameVI, string Password, string Separator = "#//#")
+        private bool _SaveLoginInfoToRegistry(string Username, string UsernameIV, string Password)
         {
-            if (!Directory.Exists(DirectoryPath))
-                Directory.CreateDirectory(DirectoryPath);
-
-            if (!File.Exists(FilePath))
-                File.Create(FilePath).Dispose();
-
-            using (StreamWriter writer = new StreamWriter(FilePath))
-            {
-                string DataLine = Username + Separator + UsernameVI + Separator + Password;
-                writer.WriteLine(DataLine);
-            }
-        }
-
-        private void _LoadLoginDataFromFile(string FilePath, string Separator = "#//#")
-        {
-            if (File.Exists(FilePath))
-            {
-                using (StreamReader reader = new StreamReader(FilePath))
-                {
-                    string[] Data = Regex.Split(reader.ReadLine(), Separator);
-                    stSavedUserInfo.Username = Data[0];
-                    stSavedUserInfo.UsernameIV = Data[1];
-                    stSavedUserInfo.Password = Data[2];
-                }
-            }
-        }
-
-        private void _DeleteLoginFile(string FilePath)
-        {
-            if (File.Exists(FilePath))
-            {
-                File.Delete(FilePath);
-                stSavedUserInfo.Username = "";
-                stSavedUserInfo.Password = "";
-                _HasSavedInfo = false;
-            }
-        }
-
-        private void _SaveLoginInfoInFile(string UserPassword)
-        {
-            if (chbRememberMe.Checked && File.Exists(_SavedInfoFilePath))
-                return;
+            if (chbRememberMe.Checked && _SavedUsername != null)
+                return true;
 
             else if (chbRememberMe.Checked)
-                _SaveLoginDataToFile(_SavedInfoDirectoryPath, _SavedInfoFilePath, clsCryptography.EncryptString(clsGlobalSettings.EncryptionKey, txtUserName.Text.Trim(), out byte[] UsernameIV), Convert.ToBase64String(UsernameIV), UserPassword);
+            {
+                if (_SavedUsername == null)
+                    _SavedUsername = txtUserName.Text;
 
-            else if (!chbRememberMe.Checked)
-                _DeleteLoginFile(_SavedInfoFilePath);
+                return (clsLogManager.SaveValueInWindowsRegistry(clsLogManager.enRegistryKey.Current_User, _RegistryEntrySubKey, _UsernameRegistryValueName, Username, RegistryValueKind.String)
+                     && clsLogManager.SaveValueInWindowsRegistry(clsLogManager.enRegistryKey.Current_User, _RegistryEntrySubKey, _UsernameIVRegistryValueName, UsernameIV, RegistryValueKind.String)
+                     && clsLogManager.SaveValueInWindowsRegistry(clsLogManager.enRegistryKey.Current_User, _RegistryEntrySubKey, _PasswordRegistryValueName, Password, RegistryValueKind.String));
+            }
+
+            else
+                return _DeleteSavedLoginCredentials();
+        }
+
+        private bool LoadLoginDataFromRegistry()
+        {
+            _SavedUsername = clsLogManager.GetValueFromWindowsRegistry(clsLogManager.enRegistryKey.Current_User, _RegistryEntrySubKey, _UsernameRegistryValueName, null) as string;
+
+            if (_SavedUsername != null)
+            {
+                _SavedPassword = clsLogManager.GetValueFromWindowsRegistry(clsLogManager.enRegistryKey.Current_User, _RegistryEntrySubKey, _PasswordRegistryValueName, null) as string;
+                _SavedUsernameIV = clsLogManager.GetValueFromWindowsRegistry(clsLogManager.enRegistryKey.Current_User, _RegistryEntrySubKey, _UsernameIVRegistryValueName, null) as string;
+                _SavedUsername = clsCryptography.DecryptString(clsGlobalSettings.EncryptionKey, _SavedUsername, _SavedUsernameIV);
+
+                return true;
+            }
+
+            else
+                return false;
+        }
+
+        private bool _DeleteSavedLoginCredentials()
+        {
+            return (clsLogManager.DeleteSubKeyFromWindowsRegistry(RegistryHive.CurrentUser, _RegistryEntrySubKey));
         }
 
         internal void UpdateSavedUserInfo()
         {
             if (_HasSavedInfo)
             {
-                _DeleteLoginFile(_SavedInfoFilePath);
-                clsUser.GetLoginInfo(clsGlobalSettings.CurrentUserID, ref stSavedUserInfo.Username, ref stSavedUserInfo.UsernameIV, ref stSavedUserInfo.Password);
-                _SaveLoginDataToFile(_SavedInfoDirectoryPath, _SavedInfoFilePath, stSavedUserInfo.Username, stSavedUserInfo.UsernameIV, stSavedUserInfo.Password);
+                if (clsUser.GetLoginInfo(clsGlobalSettings.CurrentUserID, ref _SavedUsername, ref _SavedUsernameIV, ref _SavedPassword))
+                {
+                    _SaveLoginInfoToRegistry(_SavedUsername, _SavedPassword, _SavedUsernameIV);
 
-                txtUserName.Text = clsCryptography.DecryptString(clsGlobalSettings.EncryptionKey, stSavedUserInfo.Username, stSavedUserInfo.UsernameIV);
-                txtPassword.Text = stSavedUserInfo.Password;
-                _OldUserName = txtUserName.Text;
+                    txtUserName.Text = clsCryptography.DecryptString(clsGlobalSettings.EncryptionKey, _SavedUsername, _SavedUsernameIV);
+                    txtPassword.Text = _SavedPassword;
+                    _OldUserName = txtUserName.Text;
+                }
             }
         }
 
         private void _Login(int UserID, string Username, string UsernameIV, string UserPassword, sbyte UserPermissions)
         {
-            _SaveLoginInfoInFile(UserPassword);
+            _SaveLoginInfoToRegistry(Username, UsernameIV, UserPassword);
 
             frmMainScreen frmMain = new frmMainScreen(this);
             clsGlobalSettings.CurrentUserID = UserID;
@@ -163,15 +142,6 @@ namespace DVLDPresentationLayer
             }
         }
 
-        private bool _HasSavedUserChanged()
-        {
-            if (File.Exists(_SavedInfoFilePath))
-                return (txtUserName.Text.Trim() != _OldUserName);
-
-            else
-                return false;
-        }
-
         private void btnLogin_Click(object sender, EventArgs e)
         {
             if (!_ValidateTextBoxes())
@@ -185,23 +155,15 @@ namespace DVLDPresentationLayer
             byte[] Salt = null;
             sbyte UserPermissions = 0;
 
-            if (clsUser.GetLoginInfo(clsCryptography.HashUsernameForLookUp(txtUserName.Text.Trim()),ref UserID,ref Username, ref UsernameIV, ref UserPassword, ref Salt, ref IsActive, ref UserPermissions))
+            if (clsUser.GetLoginInfo(clsCryptography.HashUsernameForLookUp(txtUserName.Text.Trim()), ref UserID, ref Username, ref UsernameIV, ref UserPassword, ref Salt, ref IsActive, ref UserPermissions))
             {
-                if(chbRememberMe.Checked)
-                {
-                    if(_HasSavedUserChanged())
-                     {
-                        _DeleteLoginFile(_SavedInfoFilePath);
-                     }
-                }
-
                 if (_ValidateLoginPassword(UserPassword, txtPassword.Text.Trim(), Salt))
                 {
                     if (IsActive)
                     {
                         _Login(UserID, Username, UsernameIV, UserPassword, UserPermissions);
                     }
-                    
+
                     else
                         MessageBox.Show("User is not active! , contact your admin.", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 }
@@ -210,6 +172,29 @@ namespace DVLDPresentationLayer
             }
             else
                 MessageBox.Show("Invalid UserName!", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
+
+        private void frmLoginScreen_Load(object sender, EventArgs e)
+        {
+            if (LoadLoginDataFromRegistry())
+            {
+                txtUserName.Text = _SavedUsername;
+                txtPassword.Text = _SavedPassword;
+                _OldUserName = _SavedUsername;
+
+                chbRememberMe.Checked = true;
+            }
+        }
+
+        private void chbRememberMe_CheckedChanged(object sender, EventArgs e)
+        {
+            _HasSavedInfo = chbRememberMe.Checked;
+        }
+
+        private void frmLoginScreen_Shown(object sender, EventArgs e)
+        {
+            if (!_HasSavedInfo)
+                txtUserName.Focus();
         }
     }
 }
