@@ -8,17 +8,15 @@ namespace DVLDPresentationLayer
 {
     public partial class frmLoginScreen : Form
     {
-        private static readonly string _RegistryEntrySubKey = "DVLD";
-        private static readonly string _UsernameRegistryValueName = "Username";
-        private static readonly string _UsernameIVRegistryValueName = "Username IV";
-        private static readonly string _PasswordRegistryValueName = "Password";
+        private static readonly string _UsernameCredentialName = "DVLD_Username";
+        private static readonly string _UsernameIVCredentialName = "DVLD_UsernameIV";
+        private static readonly string _PasswordCredentialName = "DVLD_Password";
 
         private string _SavedUsername;
         private string _SavedUsernameIV;
         private string _SavedPassword;
 
         private bool _HasSavedInfo = false;
-        string _OldUserName;
 
         public frmLoginScreen()
         {
@@ -71,9 +69,9 @@ namespace DVLDPresentationLayer
                 if (_SavedUsername == null)
                     _SavedUsername = txtUserName.Text;
 
-                return (clsLogManager.SaveValueInWindowsRegistry(clsLogManager.enRegistryKey.Current_User, _RegistryEntrySubKey, _UsernameRegistryValueName, Username, RegistryValueKind.String)
-                     && clsLogManager.SaveValueInWindowsRegistry(clsLogManager.enRegistryKey.Current_User, _RegistryEntrySubKey, _UsernameIVRegistryValueName, UsernameIV, RegistryValueKind.String)
-                     && clsLogManager.SaveValueInWindowsRegistry(clsLogManager.enRegistryKey.Current_User, _RegistryEntrySubKey, _PasswordRegistryValueName, Password, RegistryValueKind.String));
+                return (clsCryptography.CredentialManager.StoreCredential(_UsernameCredentialName, Username)
+                     && clsCryptography.CredentialManager.StoreCredential(_UsernameIVCredentialName, UsernameIV)
+                     && clsCryptography.CredentialManager.StoreCredential(_PasswordCredentialName, Password));
             }
 
             else
@@ -82,12 +80,12 @@ namespace DVLDPresentationLayer
 
         private bool LoadLoginDataFromRegistry()
         {
-            _SavedUsername = clsLogManager.GetValueFromWindowsRegistry(clsLogManager.enRegistryKey.Current_User, _RegistryEntrySubKey, _UsernameRegistryValueName, null) as string;
+            _SavedUsername = clsCryptography.CredentialManager.GetStoredCredential(_UsernameCredentialName);
 
             if (_SavedUsername != null)
             {
-                _SavedPassword = clsLogManager.GetValueFromWindowsRegistry(clsLogManager.enRegistryKey.Current_User, _RegistryEntrySubKey, _PasswordRegistryValueName, null) as string;
-                _SavedUsernameIV = clsLogManager.GetValueFromWindowsRegistry(clsLogManager.enRegistryKey.Current_User, _RegistryEntrySubKey, _UsernameIVRegistryValueName, null) as string;
+                _SavedPassword = clsCryptography.CredentialManager.GetStoredCredential(_PasswordCredentialName);
+                _SavedUsernameIV = clsCryptography.CredentialManager.GetStoredCredential(_UsernameIVCredentialName);
                 _SavedUsername = clsCryptography.DecryptString(clsGlobalSettings.EncryptionKey, _SavedUsername, _SavedUsernameIV);
 
                 return true;
@@ -99,7 +97,9 @@ namespace DVLDPresentationLayer
 
         private bool _DeleteSavedLoginCredentials()
         {
-            return (clsLogManager.DeleteSubKeyFromWindowsRegistry(RegistryHive.CurrentUser, _RegistryEntrySubKey));
+            return (clsCryptography.CredentialManager.DeleteStoredCredential(_UsernameCredentialName)
+                 && clsCryptography.CredentialManager.DeleteStoredCredential(_UsernameIVCredentialName)
+                 && clsCryptography.CredentialManager.DeleteStoredCredential(_PasswordCredentialName));
         }
 
         internal void UpdateSavedUserInfo()
@@ -112,7 +112,6 @@ namespace DVLDPresentationLayer
 
                     txtUserName.Text = clsCryptography.DecryptString(clsGlobalSettings.EncryptionKey, _SavedUsername, _SavedUsernameIV);
                     txtPassword.Text = _SavedPassword;
-                    _OldUserName = txtUserName.Text;
                 }
             }
         }
@@ -125,7 +124,6 @@ namespace DVLDPresentationLayer
             clsGlobalSettings.CurrentUserID = UserID;
             clsGlobalSettings.CurrentUsername = clsCryptography.DecryptString(clsGlobalSettings.EncryptionKey, Username, UsernameIV);
             clsGlobalSettings.CurrentUserPermissions = UserPermissions;
-            _OldUserName = clsGlobalSettings.CurrentUsername;
 
             frmMain.Show();
             this.Hide();
@@ -180,7 +178,6 @@ namespace DVLDPresentationLayer
             {
                 txtUserName.Text = _SavedUsername;
                 txtPassword.Text = _SavedPassword;
-                _OldUserName = _SavedUsername;
 
                 chbRememberMe.Checked = true;
             }

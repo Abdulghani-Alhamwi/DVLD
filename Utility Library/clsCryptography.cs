@@ -1,5 +1,6 @@
 ﻿using System;
 using System.ComponentModel;
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
@@ -125,7 +126,7 @@ namespace Utility_Library
             /// <summary>
             /// Store encryption key securly in windows credintial manager one time and re use in application using GetEncryptionKeyMethod.
             /// </summary>
-            public static void StoreCredential(string TargetName, byte[] CredentialToStore)
+            public static bool StoreCredential(string TargetName, byte[] CredentialToStore)
             {
                 IntPtr CredentialBlob_Ptr = Marshal.AllocCoTaskMem(CredentialToStore.Length);
 
@@ -140,18 +141,31 @@ namespace Utility_Library
                     CredentialPersistLocation = CredentialLocation_LocalMachine
                 };
 
-                if (!CredWrite(ref credential, 0))
+                try
                 {
-                    throw new Win32Exception(Marshal.GetLastWin32Error());
+                    if (!CredWrite(ref credential, 0))
+                    {
+                        throw new Win32Exception(Marshal.GetLastWin32Error());
+                    }
+
+                    else
+                    {
+                        Marshal.FreeCoTaskMem(CredentialBlob_Ptr);
+                        return true;
+                    }
                 }
 
-                Marshal.FreeCoTaskMem(CredentialBlob_Ptr);
+                catch(Win32Exception ex)
+                {
+                    EventLog.WriteEntry(clsLogManager.EventLogSourceName, ex.Message, EventLogEntryType.Error);
+                    return false;
+                }
             }
 
-            public static void StoreCredential(string TargetName, string Credential)
+            public static bool StoreCredential(string TargetName, string Credential)
             {
                 byte[] CredentialByteArray = Encoding.UTF8.GetBytes(Credential);
-                StoreCredential(TargetName, CredentialByteArray);
+                return StoreCredential(TargetName, CredentialByteArray);
             }
 
             public static bool GetStoredCredential(string TargetName, out byte[] Credential)
