@@ -1,9 +1,10 @@
 ﻿using System;
+using System.Configuration;
 
 namespace DVLDDataAccessLayer
 {
     internal static class clsDataAccessSettings
     {
-        internal static string ConnectionString = "Server =.;Database = DVLD;User ID = sa;Password=123456;";
+        internal static string ConnectionString = ConfigurationManager.ConnectionStrings["DVLD_ConnectionString"].ConnectionString;
     }
 }

@@ -1051,3 +1051,49 @@ public static void Main()
 Applcation.Run();
         }
     }
+
+
+119) The .NET automatically in runtime decrypt an encrypted section in the config file which name is of the projectname.exe.config but that does not mean it decrypts it physically but it decrypts it in runtime to use it within the program in its decrypted form but to decrypt automatically we have to be on the server that encrypted the section.
+
+120) the method ConfigurationManager.RefreshSection() is to make the program re-read the config file next time we try to reach to re read it from the hard disk, if we did not use it therefore after making a change to the config file -> the program will still reading old data and wont re read from hard disk un less we re run the program or we used internally the ConfigurationManager.RefreshSection().
+
+121) public static bool EncryptSectionInAppConfigFile(string SectionName, enProtectionProvider Provider)
+{
+    if (string.IsNullOrEmpty(SectionName?.Trim()))
+        return false;
+
+// The method ConfigurationManager.OpenExeConfiguration -> opens the configuration file that is created after we build the program, we choose ConfigurationUserLevel.None if that config file was in the project directory under bin folder under debug or release folders, we choose ConfigurationUserLevel.PerUserRoaming if the config file was under the app data folder under the roaming folder under our app folder which is on current user level ,the one under bin folder under debug or release will be applicable to all windows users, and the ConfigurationUserLevel.PerUserRoamingAndLocal it is to open configuration file that is under the app data folder under the local folder under our app folder, The config file under The app data folder under roaming folder or unde local folder under our project folder  -> both roaming and local folders persist app data unless we manually change it with an update, the roaming folder purpose is to share what is under it between other computers while we put at local folder what we want to be only on that computer and that we do not want to share between other computers.
+Configuration Config = ConfigurationManager.OpenExeConfiguration(ConfigurationUserLevel.None);
+
+    ConfigurationSection Section = Config?.GetSection(SectionName);// SectionName is case sensitive therefore if  have section connectionStrings therefore sending sectioname of ConnectionStrings will return null from the get section method unless we have specified custom section with that name.
+
+    if (Section != null)
+    {
+// We check using the IsProtected property if the section was encrypted or not to avoid re encrypt the already encrypted data
+
+        if (Section.SectionInformation.IsProtected)
+            return true;
+
+        string ProtectionProvider = (Provider == enProtectionProvider.DPAPI_DataProtectionConfigurationProvider) ? "DataProtectionConfigurationProvider" : "RsaProtectedConfigurationProvider";
+
+        Section.SectionInformation.ProtectSection(ProtectionProvider);
+
+// To Save the modifications and we choose ConfigurationSaveMode as Minimal to just write what has changed on the configuration file and the values that has not changed to not re write it to overwrite the already existing identical values.        Config.Save(ConfigurationSaveMode.Minimal);
+       
+// To make the program next time it try to reach the config file to re-read it from the hard disk ConfigurationManager.RefreshSection(SectionName);
+
+        return true;
+    }
+
+    else
+        return false;
+}
+
+122) We have two protection providers the first one is Windows DPAPI Data Protection API and we use it when the config file will be used on one server and will not be transferred between servers, the second protection provider is RSA and we use it when that config file will be transferred between servers therefore it provides a public key to encrypt but to decrypt we have to use private key and we use to ensure that all servers be able to import data from the config file and encrypt data we add using that public key to the config file and to decrypt physically a section we must have the private key, Encrypting same section data produces different result each time, The Windows Data Protection API DPAPI can't be used if we want to encrypt on a server and decrypt on other server because it is related to the windows machine level, while RSA allows us to encrypt on a server and decrypt on other server using private key that we give to the other server, DPAPI if we encrypt a section in a sever -> we cannot decrypt it on other server while RSA allows us if we encrypted a section on a server to decrypt it on other server using private key therefore we use RSA when we want to share the config file between servers because the other servers in run time to decrypt it cant decrypt the DPAPI encryption because it does not have private key while RSA allows us to share a private key to decrypt.
+
+123) In config file we can in the connection strings section to not put the ProviderName property and the program will read the connection string and it will be working correctly but it is better to put it if we want later on to benefit from this information.
+
+
+124) The folders under app data the roaming and local folders -> both persists data and does not make new folders for a new app update while the difference between them is that we store in roaming folder the data that we want to share between other computers while in the local we keep the data that we want it to persist permanently and we do not want to share it with other computers.
+
+125) using app.config file allows us to store configurations instead of storing them hardcoded in the code therefore on the client environment instead of modifying the code if we want to change deployment settings or connection string and then create a new release, we can directly modify the configuration file for the deployed app which name is projectname.exe.config and by that we don't need to modify any line of the application code.'

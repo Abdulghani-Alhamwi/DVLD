@@ -1,9 +1,8 @@
 ﻿using System;
 using System.Windows.Forms;
-using System.Diagnostics;
 using Utility_Library;
-using Microsoft.Win32;
-using System.Security.Principal;
+using System.Configuration;
+using System.Diagnostics;
 
 namespace DVLDPresentationLayer
 {
@@ -19,12 +18,20 @@ namespace DVLDPresentationLayer
             Application.SetCompatibleTextRenderingDefault(false);
 
             if (!clsLogManager.CreateEventLogSourceForTheSystem(clsGlobalSettings.EventLogSourceName, clsGlobalSettings.EventLogName))
+            {
                 return;
+            }
 
             else
                 clsLogManager.EventLogSourceName = clsGlobalSettings.EventLogSourceName;
 
             clsCryptography.AddEncryptionKeyForTheSystem(clsGlobalSettings.EncryptionKeyName, out clsGlobalSettings.EncryptionKey);
+
+            if (!clsConfigurationManager.EncryptSectionInAppConfigFile(ConfigurationUserLevel.None, "connectionStrings", clsConfigurationManager.enProtectionProvider.DPAPI_DataProtectionConfigurationProvider))
+            {
+                MessageBox.Show("Failed To Encrypt Configuration Data!", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                EventLog.WriteEntry(clsLogManager.EventLogSourceName, "Failed To Encrypt Configuration Data!" , EventLogEntryType.Error);
+            }
 
             Application.Run(new frmLoginScreen());  
         }
