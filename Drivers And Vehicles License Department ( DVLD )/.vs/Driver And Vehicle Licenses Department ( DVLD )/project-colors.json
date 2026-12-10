@@ -20,7 +20,12 @@
       "ProjectGuid": "973bc8be-82ca-4f53-82ed-5adfa32cf45c",
       "DisplayName": "DVLDBusinessLayer",
       "ColorIndex": 2
+    },
+    "6a90476b-aff3-44a7-8fa7-48295aabd3d7": {
+      "ProjectGuid": "6a90476b-aff3-44a7-8fa7-48295aabd3d7",
+      "DisplayName": "Utility Library",
+      "ColorIndex": 3
     }
   },
-  "NextColorIndex": 3
+  "NextColorIndex": 4
 }

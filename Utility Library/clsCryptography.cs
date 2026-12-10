@@ -11,8 +11,16 @@ namespace Utility_Library
     {
         public enum CryptographicStringOutputFormat : byte { HexaDecimalUsingBitConverter = 0, Base64String = 1}
 
+        /// <summary>
+        /// Hash data with salt using SHA-256
+        /// </summary>
+        /// <param name="Data"></param>
+        /// <param name="Salt"></param>
+        /// <param name="IterationsNumber">The iteration number that is used to compute a hash, when you have same input and want to compute hash then you have to send the same iteration number to have identical hash value for the one that you have compute previously for that same input with same salt</param>
+        /// <param name="OutputStringFormat">The string format depends on you whether you choose base 64 string and you will have an output string length of 44 characters or if you choose HexaDecimalString format then you will have upper case output string its length 64 characters.</param>
+        /// <returns>a string contains the hash with salt result.</returns>
         public static string HashDataWithSaltUsingSHA256(string Data, ref byte[] Salt, int IterationsNumber, CryptographicStringOutputFormat OutputStringFormat)
-        {
+        { 
             if (Salt == null)
             {
                 Salt = new byte[32];
@@ -35,16 +43,35 @@ namespace Utility_Library
             }
         }
 
+        /// <summary>
+        /// Hash data with salt using SHA-256
+        /// </summary>
+        /// <param name="Data"></param>
+        /// <param name="Salt"></param>
+        /// <param name="OutputStringFormat">The string format depends on you whether you choose base 64 string and you will have an output string length of 44 characters or if you choose HexaDecimalString format then you will have upper case output string its length 64 characters.</param>
+        /// <returns>a string contains the hash with salt result, the default iterations number is 50000.</returns>
         public static string HashDataWithSaltUsingSHA256(string Data, ref byte[] Salt, CryptographicStringOutputFormat OutputStringFormat)
         {
             return HashDataWithSaltUsingSHA256(Data, ref Salt, 50000, OutputStringFormat);
         }
 
+        /// <summary>
+        /// Hash data with salt using SHA-256
+        /// </summary>
+        /// <param name="Data"></param>
+        /// <param name="Salt"></param>
+        /// <returns>a string contains the hash with salt result and the output string format will be base64 string therefore you will have an output string length of 44 characters.</returns>
         public static string HashDataWithSaltUsingSHA256(string Data, ref byte[] Salt)
         {
             return HashDataWithSaltUsingSHA256(Data, ref Salt, CryptographicStringOutputFormat.Base64String);
         }
 
+        /// <summary>
+        /// Hash data using SHA-256
+        /// </summary>
+        /// <param name="Data"></param>
+        /// <param name="OutputStringFormat">The string format depends on you whether you choose base 64 string and you will have an output string length of 44 characters or if you choose HexaDecimalString format then you will have upper case output string its length 64 characters.</param>
+        /// <returns>a string contains the hash and the string format is based on the string format you choose.</returns>
         public static string HashDataUsingSHA256(string Data, CryptographicStringOutputFormat OutputStringFormat)
         {
             using (SHA256 sha256 = SHA256.Create())
@@ -59,6 +86,11 @@ namespace Utility_Library
             }
         }
 
+        /// <summary>
+        /// Hash data using SHA-256
+        /// </summary>
+        /// <param name="Data"></param>
+        /// <returns>a string contains the hash and the output string format will be base64 string therefore you will have an output string length of 44 characters.</returns>
         public static string HashDataUsingSHA256(string Data)
         {
             return HashDataUsingSHA256(Data, CryptographicStringOutputFormat.Base64String);
