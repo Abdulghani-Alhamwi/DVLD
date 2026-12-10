@@ -196,7 +196,7 @@ namespace DVLDPresentationLayer
             if (txtUserName.Text == "" || string.IsNullOrWhiteSpace(txtUserName.Text))
                 clsValidation.EnableErrorProvider(erTextBox, txtUserName, "Username cannot be blank.", e);
 
-            else if (clsUser.IsUserAlreadyExists(clsCryptography.HashUsernameForLookUp(txtUserName.Text)))
+            else if (clsUser.IsUserAlreadyExists(clsCryptography.HashDataUsingSHA256(txtUserName.Text)))
                 clsValidation.EnableErrorProvider(erTextBox, txtUserName, "Username is already taken by another user. Please choose another username.", e);
 
             else
@@ -242,7 +242,7 @@ namespace DVLDPresentationLayer
         private void _SetPasswordAndSalt(ref string Password,ref string Salt)
         {
             byte[] SaltArray = null;
-            Password = clsCryptography.HashWithSaltPassword(txtPassword.Text.Trim(), ref SaltArray);
+            Password = clsCryptography.HashDataWithSaltUsingSHA256(txtPassword.Text.Trim(), ref SaltArray);
             Salt = Convert.ToBase64String(SaltArray);
         }
 
@@ -280,7 +280,7 @@ namespace DVLDPresentationLayer
                 User.PersonID = _PersonID;
                 User.Username = clsCryptography.EncryptString(clsGlobalSettings.EncryptionKey, txtUserName.Text.Trim(), out byte[] UsernameIV);
                 User.UsernameIV = Convert.ToBase64String(UsernameIV);
-                User.UsernameHash = clsCryptography.HashUsernameForLookUp(txtUserName.Text.Trim());
+                User.UsernameHash = clsCryptography.HashDataUsingSHA256(txtUserName.Text.Trim());
 
                 if (txtPassword.Text.Trim() != _DefaultPasswordValue)
                     _SetPasswordAndSalt(User);
@@ -298,7 +298,7 @@ namespace DVLDPresentationLayer
                  PersonID: _PersonID,
                  Username: clsCryptography.EncryptString(clsGlobalSettings.EncryptionKey, txtUserName.Text.Trim(), out byte[] UsernameIV),
                  UsernameIV: Convert.ToBase64String(UsernameIV),
-                 UsernameHash: clsCryptography.HashUsernameForLookUp(txtUserName.Text.Trim()),
+                 UsernameHash: clsCryptography.HashDataUsingSHA256(txtUserName.Text.Trim()),
                  Password: _Password, Salt: _Salt,
                  IsActive: chkIsActive.Checked, Permissions: _GetNewUserPermissions()
                  );

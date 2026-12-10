@@ -1096,4 +1096,6 @@ Configuration Config = ConfigurationManager.OpenExeConfiguration(ConfigurationUs
 
 124) The folders under app data the roaming and local folders -> both persists data and does not make new folders for a new app update while the difference between them is that we store in roaming folder the data that we want to share between other computers while in the local we keep the data that we want it to persist permanently and we do not want to share it with other computers.
 
-125) using app.config file allows us to store configurations instead of storing them hardcoded in the code therefore on the client environment instead of modifying the code if we want to change deployment settings or connection string and then create a new release, we can directly modify the configuration file for the deployed app which name is projectname.exe.config and by that we don't need to modify any line of the application code.'
+125) using app.config file allows us to store configurations instead of storing them hardcoded in the code therefore on the client environment instead of modifying the code if we want to change deployment settings or connection string and then create a new release, we can directly modify the configuration file for the deployed app which name is projectname.exe.config and by that we don't need to modify any line of the application code.
+
+126) 

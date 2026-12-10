@@ -56,7 +56,7 @@ namespace DVLDPresentationLayer
                 if (InsertedPassword == UserPassword)
                     return true;
 
-            return (clsCryptography.HashWithSaltPassword(InsertedPassword, ref Salt) == UserPassword);
+            return (clsCryptography.HashDataWithSaltUsingSHA256(InsertedPassword, ref Salt) == UserPassword);
         }
 
         private bool _SaveLoginInfoToRegistry(string Username, string UsernameIV, string Password)
@@ -153,7 +153,7 @@ namespace DVLDPresentationLayer
             byte[] Salt = null;
             sbyte UserPermissions = 0;
 
-            if (clsUser.GetLoginInfo(clsCryptography.HashUsernameForLookUp(txtUserName.Text.Trim()), ref UserID, ref Username, ref UsernameIV, ref UserPassword, ref Salt, ref IsActive, ref UserPermissions))
+            if (clsUser.GetLoginInfo(clsCryptography.HashDataUsingSHA256(txtUserName.Text.Trim()), ref UserID, ref Username, ref UsernameIV, ref UserPassword, ref Salt, ref IsActive, ref UserPermissions))
             {
                 if (_ValidateLoginPassword(UserPassword, txtPassword.Text.Trim(), Salt))
                 {

@@ -357,7 +357,7 @@ namespace DVLDPresentationLayer
                         _LastColumnNameDgvSortedBy, clsDataGridViewUtilityLib.GetDataGridViewSortDirection(_CurrentDGVColumnSortDirection), null);
 
                 else if (cbFilterBy.SelectedItem.ToString() == "Username")
-                    dtUsersInfo = clsUser.GetFilteredData(clsGlobalSettings.WantedNumOfRowsFromDB, cbFilterBy.SelectedItem.ToString(), clsCryptography.HashUsernameForLookUp(txtFilter.Text.Trim()),
+                    dtUsersInfo = clsUser.GetFilteredData(clsGlobalSettings.WantedNumOfRowsFromDB, cbFilterBy.SelectedItem.ToString(), clsCryptography.HashDataUsingSHA256(txtFilter.Text.Trim()),
                         _LastColumnNameDgvSortedBy, clsDataGridViewUtilityLib.GetDataGridViewSortDirection(_CurrentDGVColumnSortDirection),null);
 
                 else if (cbFilterBy.SelectedItem.ToString() == "Is Active")
@@ -375,7 +375,7 @@ namespace DVLDPresentationLayer
                         _LastColumnNameDgvSortedBy, clsDataGridViewUtilityLib.GetDataGridViewSortDirection(_CurrentDGVColumnSortDirection), _LastBroughtUserID, _DgvUtilityLib.NumberOfRowsToOffset, null);
 
                 else if (cbFilterBy.SelectedItem.ToString() == "Username")
-                    dtUsersInfo = clsUser.GetFilteredData(clsGlobalSettings.WantedNumOfRowsFromDB, cbFilterBy.SelectedItem.ToString(), clsCryptography.HashUsernameForLookUp(txtFilter.Text.Trim()),
+                    dtUsersInfo = clsUser.GetFilteredData(clsGlobalSettings.WantedNumOfRowsFromDB, cbFilterBy.SelectedItem.ToString(), clsCryptography.HashDataUsingSHA256(txtFilter.Text.Trim()),
                         _LastColumnNameDgvSortedBy, clsDataGridViewUtilityLib.GetDataGridViewSortDirection(_CurrentDGVColumnSortDirection), _LastBroughtUserID, _DgvUtilityLib.NumberOfRowsToOffset, null);
 
                 else if (cbFilterBy.SelectedItem.ToString() == "Is Active")
@@ -492,7 +492,7 @@ namespace DVLDPresentationLayer
                     {
                         case "Username":
                             dtSortedInfo = clsUser.GetSortedInfo(clsGlobalSettings.WantedNumOfRowsFromDB, dgvUsers.Columns[e.ColumnIndex].HeaderText,
-                                clsDataGridViewUtilityLib.GetDataGridViewSortDirection(_CurrentDGVColumnSortDirection), cbFilterBy.SelectedItem.ToString(), clsCryptography.HashUsernameForLookUp(txtFilter.Text.Trim()), null);
+                                clsDataGridViewUtilityLib.GetDataGridViewSortDirection(_CurrentDGVColumnSortDirection), cbFilterBy.SelectedItem.ToString(), clsCryptography.HashDataUsingSHA256(txtFilter.Text.Trim()), null);
                             break;
 
                         case "Full Name":

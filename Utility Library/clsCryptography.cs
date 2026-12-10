@@ -9,37 +9,59 @@ namespace Utility_Library
 {
     public class clsCryptography
     {
-        private static byte[] SaltForUsernameHash = new byte[16];
+        public enum CryptographicStringOutputFormat : byte { HexaDecimalUsingBitConverter = 0, Base64String = 1}
 
-        public static string HashWithSaltPassword(string Password, ref byte[] Salt)
+        public static string HashDataWithSaltUsingSHA256(string Data, ref byte[] Salt, int IterationsNumber, CryptographicStringOutputFormat OutputStringFormat)
         {
             if (Salt == null)
             {
                 Salt = new byte[32];
-
-                RandomNumberGenerator rn = RandomNumberGenerator.Create();
-                rn.GetBytes(Salt);
-                rn.Dispose();
+                
+                using (RandomNumberGenerator rn = RandomNumberGenerator.Create())
+                {
+                    rn.GetBytes(Salt);
+                }
             }
 
-            Rfc2898DeriveBytes PBKDF2 = new Rfc2898DeriveBytes(Password, Salt, 50000, HashAlgorithmName.SHA256);
-            byte[] HashWithSalt = PBKDF2.GetBytes(32);
-            PBKDF2.Dispose();
+            using (Rfc2898DeriveBytes PBKDF2 = new Rfc2898DeriveBytes(Data, Salt, IterationsNumber, HashAlgorithmName.SHA256))
+            {
+                byte[] HashBytes = PBKDF2.GetBytes(32);
 
-            return Convert.ToBase64String(HashWithSalt);
+                if (OutputStringFormat == CryptographicStringOutputFormat.Base64String)
+                    return Convert.ToBase64String(HashBytes);
+
+                else
+                    return BitConverter.ToString(HashBytes).Replace("-", "");
+            }
         }
 
-        /// <summary>
-        /// Hash username to search for the hashed value of it in the database to find specific user when login or when checking for an entered username if it is exists.
-        /// </summary>
-
-        public static string HashUsernameForLookUp(string StringToHash)
+        public static string HashDataWithSaltUsingSHA256(string Data, ref byte[] Salt, CryptographicStringOutputFormat OutputStringFormat)
         {
-            Rfc2898DeriveBytes PBKDF2 = new Rfc2898DeriveBytes(StringToHash, SaltForUsernameHash, 1, HashAlgorithmName.SHA256);
-            byte[] HashWithSalt = PBKDF2.GetBytes(16);
-            PBKDF2.Dispose();
+            return HashDataWithSaltUsingSHA256(Data, ref Salt, 50000, OutputStringFormat);
+        }
 
-            return Convert.ToBase64String(HashWithSalt);
+        public static string HashDataWithSaltUsingSHA256(string Data, ref byte[] Salt)
+        {
+            return HashDataWithSaltUsingSHA256(Data, ref Salt, CryptographicStringOutputFormat.Base64String);
+        }
+
+        public static string HashDataUsingSHA256(string Data, CryptographicStringOutputFormat OutputStringFormat)
+        {
+            using (SHA256 sha256 = SHA256.Create())
+            {
+                byte[] HashBytes = sha256.ComputeHash(Encoding.UTF8.GetBytes(Data));
+
+                if (OutputStringFormat == CryptographicStringOutputFormat.Base64String)
+                    return Convert.ToBase64String(HashBytes);
+
+                else
+                    return BitConverter.ToString(HashBytes).Replace("-", "");
+            }
+        }
+
+        public static string HashDataUsingSHA256(string Data)
+        {
+            return HashDataUsingSHA256(Data, CryptographicStringOutputFormat.Base64String);
         }
 
         private static void _GetAppriateEnKeySize(ref byte KeySize)

@@ -55,7 +55,7 @@ namespace DVLDPresentationLayer
             if (string.IsNullOrEmpty(txtCurrentPassword.Text.Trim()))
                 clsValidation.EnableErrorProvider(erTextBox, txtCurrentPassword, "Current password cannot be empty!", e);
 
-            else if (clsCryptography.HashWithSaltPassword(txtCurrentPassword.Text, ref _Salt) == _Password)
+            else if (clsCryptography.HashDataWithSaltUsingSHA256(txtCurrentPassword.Text, ref _Salt) == _Password)
             {
                 clsValidation.DisableErrorProvider(erTextBox, txtCurrentPassword);
             }
@@ -95,7 +95,7 @@ namespace DVLDPresentationLayer
             }
 
                 byte[] Salt = null;
-                string NewPassword = clsCryptography.HashWithSaltPassword(txtNewPassword.Text, ref Salt);
+                string NewPassword = clsCryptography.HashDataWithSaltUsingSHA256(txtNewPassword.Text, ref Salt);
 
                 if (clsUser.ChangePassword(_UserID, NewPassword, Convert.ToBase64String(Salt)))
                 {
