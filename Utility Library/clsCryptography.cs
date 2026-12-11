@@ -1,6 +1,7 @@
 ﻿using System;
 using System.ComponentModel;
 using System.Diagnostics;
+using System.IO;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
@@ -95,32 +96,35 @@ namespace Utility_Library
         {
             return HashDataUsingSHA256(Data, CryptographicStringOutputFormat.Base64String);
         }
-
-        private static void _GetAppriateEnKeySize(ref byte KeySize)
+        
+        public enum enAESKeySize : byte { Base128Bit = 0, Base192Bit = 1, Base256Bit = 2}
+        private static byte _GetAppriateAESKeySize(enAESKeySize KeySize)
         {
-            if (KeySize > 32 || KeySize > 16)
-                KeySize = 32;
+            if(KeySize == enAESKeySize.Base128Bit)
+                return 16;
 
-            else if (KeySize > 8)
-                KeySize = 16;
+            else if (KeySize == enAESKeySize.Base192Bit)
+                return 24;
 
             else
-                KeySize = 8;
+                return 32;
         }
 
         /// <summary>
         /// Generate encryption key for one time and store it in credntial manager using CredentialManager class and reuse the encryption key when you want.
         /// </summary>
-        public static byte[] GenerateEncryptionKey(byte KeySize)
+        public static byte[] GenerateEncryptionKey(enAESKeySize Size)
         {
-            _GetAppriateEnKeySize(ref KeySize);
+            byte KeySize = _GetAppriateAESKeySize(Size);
+
             byte[] EncryptionKey = new byte[KeySize];
 
-            RandomNumberGenerator rn = RandomNumberGenerator.Create();
-            rn.GetBytes(EncryptionKey);
-            rn.Dispose();
+            using (RandomNumberGenerator rn = RandomNumberGenerator.Create())
+            {
+                rn.GetBytes(EncryptionKey);
 
-            return EncryptionKey;
+                return EncryptionKey;
+            }
         }
 
         /// <summary>
@@ -130,11 +134,11 @@ namespace Utility_Library
         {
             byte[] IV = new byte[16];
 
-            RandomNumberGenerator rn = RandomNumberGenerator.Create();
-            rn.GetBytes(IV);
-            rn.Dispose();
-
-            return IV;
+            using (RandomNumberGenerator rn = RandomNumberGenerator.Create())
+            {
+                rn.GetBytes(IV);
+                return IV;
+            }
         }
 
         public static class CredentialManager
@@ -211,6 +215,8 @@ namespace Utility_Library
 
                 catch(Win32Exception ex)
                 {
+                    Marshal.FreeCoTaskMem(CredentialBlob_Ptr);
+
                     EventLog.WriteEntry(clsLogManager.EventLogSourceName, ex.Message, EventLogEntryType.Error);
                     return false;
                 }
@@ -260,49 +266,67 @@ namespace Utility_Library
             }
         }
 
-        public static string EncryptString(byte[] EncryptionKey, string StringToEncrypt, out byte[] IV)
+        public static string EncryptString(byte[] EncryptionKey, string PlainText, out byte[] IV)
         {
-            byte[] SendedStringInBytes = Encoding.UTF8.GetBytes(StringToEncrypt);
+            byte[] SendedStringInBytes = Encoding.UTF8.GetBytes(PlainText);
 
-            Aes aes = Aes.Create();
-            aes.Key = EncryptionKey;
+            using (Aes aes = Aes.Create())
+            {
+                aes.Key = EncryptionKey;
 
-            IV = GenerateNewInitializationVector();
-            aes.IV = IV;
+                IV = GenerateNewInitializationVector();
+                aes.IV = IV;
 
-            ICryptoTransform Encryptor = aes.CreateEncryptor();
-            aes.Dispose();
+                using (ICryptoTransform Encryptor = aes.CreateEncryptor())
+                {
+                    using (MemoryStream msEncrypt = new MemoryStream())
+                    {
+                        using (CryptoStream csEncrypt = new CryptoStream(msEncrypt, Encryptor, CryptoStreamMode.Write))
+                        {
+                            using (StreamWriter swEncrypt = new StreamWriter(csEncrypt))
+                            {
+                                swEncrypt.Write(PlainText);
 
-            byte[] EncryptedString = Encryptor.TransformFinalBlock(SendedStringInBytes, 0, SendedStringInBytes.Length);
-            Encryptor.Dispose();
-
-            return Convert.ToBase64String(EncryptedString);
+                                return Convert.ToBase64String(msEncrypt.ToArray());
+                            }
+                        }
+                    }
+                }
+            }
         }
 
-        public static string DecryptString(byte[] EncryptionKey, string StringToDecrypt, string IV)
+        public static string DecryptString(byte[] EncryptionKey, string CipherText, string IV)
         {
-            byte[] EncryptedString = Convert.FromBase64String(StringToDecrypt);
+            byte[] EncryptedString = Convert.FromBase64String(CipherText);
 
-            Aes aes = Aes.Create();
-            aes.Key = EncryptionKey;
+            using (Aes aes = Aes.Create())
+            {
+                aes.Key = EncryptionKey;
 
-            byte[] OriginalIV = Convert.FromBase64String(IV);
-            aes.IV = OriginalIV;
+                byte[] OriginalIV = Convert.FromBase64String(IV);
+                aes.IV = OriginalIV;
 
-            ICryptoTransform Decryptor = aes.CreateDecryptor();
-            aes.Dispose();
-
-            byte[] DecryptedString = Decryptor.TransformFinalBlock(EncryptedString, 0, EncryptedString.Length);
-            Decryptor.Dispose();
-
-            return Encoding.UTF8.GetString(DecryptedString);
+                using (ICryptoTransform Decryptor = aes.CreateDecryptor())
+                {
+                    using (MemoryStream msDecrypt = new MemoryStream(Convert.FromBase64String(CipherText)))
+                    {
+                        using (CryptoStream csDecrypt = new CryptoStream(msDecrypt, Decryptor, CryptoStreamMode.Read))
+                        {
+                            using (StreamReader srDecrypt = new StreamReader(csDecrypt))
+                            {
+                                return srDecrypt.ReadToEnd();
+                            }
+                        }
+                    }
+                }
+            }
         }
 
-        public static void AddEncryptionKeyForTheSystem(string EncryptionKeyName, out byte[] EncryptionKey)
+        public static void AddEncryptionKeyForTheSystem(string EncryptionKeyName, out byte[] EncryptionKey, enAESKeySize KeySize = enAESKeySize.Base128Bit)
         {
             if (!CredentialManager.GetStoredCredential(EncryptionKeyName, out byte[] SavedEncryptionKey))
             {
-                EncryptionKey = GenerateEncryptionKey(16);
+                EncryptionKey = GenerateEncryptionKey(KeySize);
                 CredentialManager.StoreCredential(EncryptionKeyName, EncryptionKey);
             }
             else

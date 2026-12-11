@@ -3,6 +3,7 @@ using System.Windows.Forms;
 using Utility_Library;
 using System.Configuration;
 using System.Diagnostics;
+using System.Text;
 
 namespace DVLDPresentationLayer
 {
